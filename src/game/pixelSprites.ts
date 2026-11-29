@@ -1,9 +1,10 @@
-import { STANDS, WEAPONS } from './data';
+import { GUNS, STANDS, WEAPONS } from './data';
 import { SIDE_QUESTS } from './isekai';
 import {
   drawBossPortrait,
   getBakedBiomeWall,
   getBakedFloorStrip,
+  getBakedGunWorldSprite,
   getBakedJoJoBossSprite,
   getBakedStandWorldSprite,
   getBakedStarPlatinumSprite,
@@ -21,6 +22,7 @@ import type {
   CandleProp,
   EnemyState,
   GroundCrackDecal,
+  GunId,
   HiddenPassage,
   InteractableProp,
   MegaCutsceneHud,
@@ -31,6 +33,7 @@ import type {
   StandId,
   WarriorCustomization,
   WeaponId,
+  WeaponMode,
 } from './types';
 import { FLOOR_Y } from './worldGen';
 
@@ -826,10 +829,27 @@ export function drawWarrior(
   dinoFormActive = false,
   equippedStand: StandId = 'star_platinum',
   whiteAuraActive = false,
+  weaponComboActive = false,
+  weaponMode: WeaponMode = 'sword',
+  equippedGun?: GunId | null,
+  gunSpeedBoostActive = false,
+  gunComboActive = false,
 ) {
   const sx = Math.round(x - camX);
   const sy = Math.round(y);
   if (sx < -52 || sx > PIXEL_W + 52) return;
+
+  // +40% Dash-Ray Speed Boost Neon Afterimage Streaks
+  if (gunSpeedBoostActive && !isPeer) {
+    ctx.save();
+    for (let s = 0; s < 4; s++) {
+      const syOff = sy + 4 + s * 6;
+      const len = 14 + ((s * 7 + Math.floor(simTime * 30)) % 10);
+      ctx.fillStyle = s % 2 === 0 ? 'rgba(34, 211, 238, 0.72)' : 'rgba(250, 204, 21, 0.65)';
+      ctx.fillRect(sx + 8 - facing * (10 + s * 5) - (facing === 1 ? len : 0), syOff, len, 2);
+    }
+    ctx.restore();
+  }
 
   // White Aura Overdrive Halo & Leaking Aura Flames behind Warrior
   if (whiteAuraActive && !isPeer) {
@@ -1089,6 +1109,43 @@ export function drawWarrior(
     sRect(ctx, bx - 4, by - 0.67, 8, 1.33, '#fbbf24');
     sRect(ctx, bx - 0.67, by - 4, 1.33, 8, '#fde047');
     sRect(ctx, bx + Math.cos(spin) * 2.8 - 1, by + Math.sin(spin) * 2.8 - 1, 2.33, 2.33, '#ffffff');
+  } else if (!isPeer && weaponMode === 'gun' && equippedGun && GUNS[equippedGun]) {
+    // PG3D-INSPIRED FUTURISTIC GUN HELD IN HAND + VIBRANT MUZZLE BURST!
+    const gun = GUNS[equippedGun];
+    const gSprite = getBakedGunWorldSprite(equippedGun);
+    const recoil = attackPhase === 'active' ? -2.5 : 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(2 + recoil, -21 + breath);
+    ctx.drawImage(gSprite, 0, 0, 19, 21);
+    ctx.restore();
+    if (attackPhase === 'active' || gunComboActive) {
+      const mX = 19 + recoil;
+      const mY = -12 + breath;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = gun.primaryColor;
+      ctx.beginPath();
+      ctx.arc(mX + 3, mY, gunComboActive ? 9 : 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = gun.secondaryColor;
+      ctx.beginPath();
+      ctx.arc(mX + 4, mY, gunComboActive ? 6 : 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mX + 3, mY, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      if (gunComboActive) {
+        // Blinding PG3D nova burst rings around player!
+        ctx.strokeStyle = gun.accentColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(2, -14, 24 + Math.sin(simTime * 35) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   } else if (isSpinDashAttack) {
     // BURSTING SPINNING POKE DASH with swirling wind vortex ribbons & tornado cones!
     const spinOsc = Math.sin(simTime * 42);
@@ -1114,6 +1171,214 @@ export function drawWarrior(
     ctx.drawImage(wSprite, -drawW / 2, -drawH + 2, drawW, drawH);
     ctx.restore();
     sRect(ctx, 10, -14.5, windLen, 1.5, '#ffffff');
+  } else if (weaponComboActive) {
+    // UNIQUE DESTRUCTIVE QUICK-DOUBLE-SLASH COMBO FX (Visual scale, layers & flair match price + rarity!)
+    const reach = Math.round(weapon.range * 1.68);
+    const priceScale = 1 + Math.min(0.85, (weapon.shopPrice ?? 0) / 2000);
+    const pulse = Math.sin(simTime * 42);
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (weaponId === 'claymore') {
+      // Common (0G): Royal Guillotine Cleave — heavy iron-gold vertical smash
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(12, -16, reach * 0.78, -Math.PI * 0.78, Math.PI * 0.42);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      sRect(ctx, reach * 0.65, -4, 14, 4, '#cbd5e1');
+    } else if (weaponId === 'rapier') {
+      // Common (0G): Gilded Starlight Flurry — 5 precision golden needle thrusts
+      for (let t = -2; t <= 2; t++) {
+        const yPos = -14 + t * 5;
+        sRect(ctx, 8, yPos - 1, reach + 18 - Math.abs(t) * 5, 3, t === 0 ? '#ffffff' : '#fef08a');
+        sRect(ctx, 12, yPos - 0.5, reach + 10, 1.5, '#eab308');
+      }
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(reach + 14, -14, 7, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (weaponId === 'venom_twinblade') {
+      // Uncommon (300G): Viper Fang Cross-Rend — glowing neon-emerald X-cross + acid droplets
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 9 * priceScale;
+      ctx.beginPath();
+      ctx.moveTo(-4, -34);
+      ctx.lineTo(reach + 14, 2);
+      ctx.moveTo(-4, 2);
+      ctx.lineTo(reach + 14, -34);
+      ctx.stroke();
+      ctx.strokeStyle = '#84cc16';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = '#ecfccb';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      for (let d = 0; d < 4; d++) {
+        sRect(ctx, 18 + d * 11, -28 + ((d * 9 + Math.round(pulse * 3)) % 24), 4, 4, '#a3e635');
+      }
+    } else if (weaponId === 'crescent') {
+      // Rare (480G): Twin-Moon Cyclone — dual cobalt-azure vortex rings & crescent flares
+      for (let r = 0; r < 3; r++) {
+        ctx.strokeStyle = r === 0 ? '#1d4ed8' : r === 1 ? '#60a5fa' : '#e0f2fe';
+        ctx.lineWidth = 8 - r * 2.5;
+        ctx.beginPath();
+        ctx.ellipse(4, -14, reach * (0.88 + r * 0.08), 18 + r * 5, simTime * 18 + r, 0, Math.PI * 1.85);
+        ctx.stroke();
+      }
+    } else if (weaponId === 'azure_glaive') {
+      // Rare (520G): Glacial Abyss Piercer — cryo halberd spearhead + frost crystal halo
+      sRect(ctx, 4, -19, reach + 28, 11, '#0369a1');
+      sRect(ctx, 8, -17, reach + 22, 7, '#38bdf8');
+      sRect(ctx, 12, -15, reach + 16, 3, '#ffffff');
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(reach + 10, -32);
+      ctx.lineTo(reach + 32, -13.5);
+      ctx.lineTo(reach + 10, 5);
+      ctx.stroke();
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(reach - 4, -24, 16, 20);
+    } else if (weaponId === 'emerald_zephyr') {
+      // Rare (640G): Hurricane Emerald Razor — triple supersonic jade wind blades + tail ribbons
+      for (let g = -1; g <= 1; g++) {
+        ctx.strokeStyle = g === 0 ? '#6ee7b7' : '#10b981';
+        ctx.lineWidth = (g === 0 ? 9 : 6) * priceScale;
+        ctx.beginPath();
+        ctx.arc(8, -14 + g * 6, reach * (0.85 + Math.abs(g) * 0.1), -1.25, 1.25);
+        ctx.stroke();
+      }
+      sRect(ctx, 6, -15, reach + 22, 3.5, '#ecfdf5');
+    } else if (weaponId === 'katana') {
+      // Epic (700G): Void Iaido Judgement Cut — 5 dimensional amethyst slashes + void flash
+      const cuts = [
+        [-6, -34, reach + 24, -2],
+        [reach + 18, -36, -2, 0],
+        [-10, -18, reach + 28, -20],
+        [4, 4, reach + 18, -38],
+        [14, -40, reach + 8, 4],
+      ];
+      ctx.strokeStyle = 'rgba(124, 58, 237, 0.35)';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(reach * 0.45, -16, reach * 0.92, 0, Math.PI * 2);
+      ctx.stroke();
+      for (const [x1, y1, x2, y2] of cuts) {
+        ctx.strokeStyle = '#7c3aed';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+    } else if (weaponId === 'runeblade') {
+      // Epic (740G): Cataclysmic Throne Shatter — colossal crimson seismic arc + rune pillar
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.34)';
+      ctx.fillRect(reach * 0.45, -52, 24, 58);
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.arc(10, -14, reach * 0.96, -Math.PI * 0.85, Math.PI * 0.48);
+      ctx.stroke();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.strokeStyle = '#fef2f2';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else if (weaponId === 'crimson_reaper') {
+      // Epic (860G): Bloodmoon Eclipse Harvest — 290° bloodmoon scythe ring + crimson petals
+      ctx.fillStyle = 'rgba(159, 18, 57, 0.25)';
+      ctx.beginPath();
+      ctx.arc(4, -14, reach * 0.98, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#881337';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(4, -14, reach * 0.98, -Math.PI * 0.98, Math.PI * 0.82);
+      ctx.stroke();
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffe4e6';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else if (weaponId === 'thunder_odachi') {
+      // Legendary (1120G): Raijin Heaven-Split Bolt — triple electric thunder arc + sky bolt
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(10, -16, reach * 1.02, -Math.PI * 0.78, Math.PI * 0.52);
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(14, -56);
+      ctx.lineTo(42, -32);
+      ctx.lineTo(28, -16);
+      ctx.lineTo(reach + 20, 4);
+      ctx.stroke();
+    } else if (weaponId === 'solar_excalibur') {
+      // Mythic (1440G): Excalibur Radiant Horizon — blinding golden sun-pillar + royal cross halo
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
+      ctx.fillRect(6, -28, reach + 56, 26);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(10, -21, reach + 48, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(14, -17, reach + 42, 4);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.arc(12, -16, reach * 1.08, -Math.PI * 0.8, Math.PI * 0.52);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    } else if (weaponId === 'fire_sword') {
+      // Mythic (1680G): Infernal Overlord Cataclysm — colossal 2x dragon-flame cataclysm!
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.32)';
+      ctx.beginPath();
+      ctx.arc(16, -16, reach * 1.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.arc(12, -16, reach * 1.12, -Math.PI * 0.9, Math.PI * 0.6);
+      ctx.stroke();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(10, -14);
+    ctx.rotate(Math.PI / 2);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(wSprite, -drawW / 2, -drawH + 2, drawW, drawH);
+    ctx.restore();
+    ctx.restore();
   } else if (attackPhase === 'active') {
     if (comboStep === 2) {
       const pokeLen = Math.round(weapon.range * 1.48);
@@ -1807,6 +2072,41 @@ export function drawEnemy(
     ctx.strokeRect(-12, -34 + idleBob, 24, 34);
   }
 
+  // Escalating Terrifying Visual Mutations for 3-Floor Raider Dungeon Monsters (F1 -> F2 -> F3)
+  if (enemy.raiderFloor === 2 && enemy.state !== 'ko') {
+    // Floor 2 Mutated Horror: glowing crimson veins, jagged bone spikes & feral amber-red eyes
+    sRect(ctx, -9, -26 + idleBob, 2.5, 5, '#ef4444');
+    sRect(ctx, 6.5, -26 + idleBob, 2.5, 5, '#ef4444');
+    sRect(ctx, -4, -18 + idleBob, 8, 1.4, '#f97316');
+    sRect(ctx, -2, -13 + idleBob, 6, 1.4, '#ef4444');
+    sRect(ctx, 1, -24 + idleBob, 2, 2, '#f97316');
+    sRect(ctx, 4, -24 + idleBob, 2, 2, '#fef08a');
+  } else if (enemy.raiderFloor === 3 && enemy.state !== 'ko') {
+    // Floor 3 Nightmare Abomination: curved demon horns, 4 glowing blood eyes, dorsal spine spurs & bloodied claws
+    const pulse = Math.round(Math.sin(time * 12 + enemy.patrolOriginX) * 1.5);
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-14, -40 + idleBob, 28, 40);
+    // Tall curved demon horns
+    sRect(ctx, -9, -41 + idleBob, 3, 9, '#09060b');
+    sRect(ctx, -8, -40 + idleBob, 2, 7, '#dc2626');
+    sRect(ctx, -8, -42 + idleBob, 2, 3, '#fef08a');
+    sRect(ctx, 6, -41 + idleBob, 3, 9, '#09060b');
+    sRect(ctx, 6, -40 + idleBob, 2, 7, '#dc2626');
+    sRect(ctx, 6, -42 + idleBob, 2, 3, '#fef08a');
+    // Dorsal spine spurs & 4 abyssal glowing eyes
+    for (let sp = 0; sp < 3; sp++) {
+      sRect(ctx, -12, -28 + sp * 7 + idleBob, 4, 2.5, '#e2e8f0');
+    }
+    sRect(ctx, 0, -25 + idleBob, 2.2, 2.2, '#ef4444');
+    sRect(ctx, 3.5, -25 + idleBob, 2.2, 2.2, '#fef08a');
+    sRect(ctx, 1, -21.5 + idleBob, 2, 2, '#f43f5e');
+    sRect(ctx, 4, -21.5 + idleBob, 2, 2, '#f43f5e');
+    // Razor crimson claws
+    sRect(ctx, 9, -15 + idleBob + pulse, 5, 2, '#ef4444');
+    sRect(ctx, 9, -11 + idleBob + pulse, 5, 2, '#fde047');
+  }
+
   if (frozen) {
     ctx.strokeStyle = '#34d399';
     ctx.strokeRect(-10, -30, 20, 30);
@@ -2430,6 +2730,146 @@ export function drawProjectiles(
       pRect(ctx, sx - r, sy - r, r * 2, r * 2, '#57534e');
       pRect(ctx, sx - r + 2, sy - r + 2, r * 2 - 4, r * 2 - 4, '#78716c');
       pRect(ctx, sx - r, sy - 2, r * 2, 3, pr.color || '#fb923c');
+      ctx.restore();
+    } else if (pr.kind === 'sheer_heart_attack') {
+      // Killer Queen's Homing Skull Tank Bomb!
+      ctx.save();
+      pRect(ctx, sx - 9, sy - 7, 18, 14, '#09060b');
+      pRect(ctx, sx - 8, sy - 6, 16, 11, '#0284c7');
+      pRect(ctx, sx - 6, sy - 4, 12, 8, '#f8fafc');
+      pRect(ctx, sx - 4, sy - 2, 3, 3, '#e11d48');
+      pRect(ctx, sx + 1, sy - 2, 3, 3, '#e11d48');
+      pRect(ctx, sx - 9, sy + 4, 18, 4, '#fbbf24');
+      ctx.restore();
+    } else if (pr.kind === 'life_lotus') {
+      // Gold Experience glowing emerald-gold blooming life shot
+      ctx.save();
+      const grad = ctx.createRadialGradient(sx, sy, 1, sx, sy, pr.radius + 7);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.4, '#fde047');
+      grad.addColorStop(0.8, '#22c55e');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(sx, sy, pr.radius + 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (pr.kind === 'star_finger_beam') {
+      // Star Platinum piercing Star Finger violet-cyan beam!
+      const dir = pr.vx >= 0 ? 1 : -1;
+      ctx.save();
+      const len = pr.beamLength ?? 58;
+      ctx.fillStyle = '#7c3aed';
+      ctx.fillRect(dir === 1 ? sx - len : sx, sy - 4, len, 8);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(dir === 1 ? sx - len : sx, sy - 2, len, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(dir === 1 ? sx - 18 : sx, sy - 1, 18, 2);
+      ctx.restore();
+    } else if (pr.kind === 'excalibur_beam') {
+      // Solar Excalibur blazing sacred sunbeam cannon
+      const dir = pr.vx >= 0 ? 1 : -1;
+      const len = pr.beamLength ?? 96;
+      ctx.save();
+      const grad = ctx.createLinearGradient(sx - dir * len, sy, sx + dir * 16, sy);
+      grad.addColorStop(0, 'rgba(251, 191, 36, 0)');
+      grad.addColorStop(0.4, '#f59e0b');
+      grad.addColorStop(0.85, '#fef08a');
+      grad.addColorStop(1, '#ffffff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(dir === 1 ? sx - len : sx, sy - 10, len, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(dir === 1 ? sx - len * 0.75 : sx, sy - 4, len * 0.75, 8);
+      ctx.restore();
+    } else if (pr.kind === 'void_cut_slash') {
+      // Obsidian Void Katana Judgement Cut dimensional rift slash
+      ctx.save();
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(sx - 14, sy - 14);
+      ctx.lineTo(sx + 14, sy + 14);
+      ctx.moveTo(sx + 14, sy - 14);
+      ctx.lineTo(sx - 14, sy + 14);
+      ctx.stroke();
+      ctx.strokeStyle = '#f5d0fe';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    } else if (pr.kind === 'gun_bolt') {
+      const dir = pr.vx >= 0 ? 1 : -1;
+      const c1 = pr.color || '#22d3ee';
+      const c2 = pr.secondaryColor || '#f472b6';
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // Neon PG3D streak trail
+      const g = ctx.createLinearGradient(sx - dir * 18, sy, sx + dir * 6, sy);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.5, c2);
+      g.addColorStop(1, c1);
+      ctx.fillStyle = g;
+      ctx.fillRect(dir === 1 ? sx - 18 : sx - 6, sy - 3, 24, 6);
+      // Glowing plasma orb core
+      const rad = Math.max(4, pr.radius);
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.arc(sx, sy, rad + 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(2, rad * 0.55), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (pr.kind === 'gun_aoe_orb') {
+      const c1 = pr.color || '#f472b6';
+      const c2 = pr.secondaryColor || '#38bdf8';
+      const r = Math.max(7, pr.radius);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const grad = ctx.createRadialGradient(sx, sy, 1, sx, sy, r + 9);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.38, c1);
+      grad.addColorStop(0.76, c2);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r + 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r + 3, nowSec * 1.8, nowSec * 1.8 + Math.PI * 1.4);
+      ctx.stroke();
+      ctx.restore();
+    } else if (pr.kind === 'gun_energy_ray') {
+      // Vibrant PG3D Shoot+Dash Piercing Energy Ray Beam!
+      const dir = pr.vx >= 0 ? 1 : -1;
+      const len = pr.beamLength ?? 220;
+      const c1 = pr.color || '#22d3ee';
+      const c2 = pr.secondaryColor || '#fde047';
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const startX = dir === 1 ? sx - len : sx;
+      const beamG = ctx.createLinearGradient(sx - dir * len, sy, sx + dir * 16, sy);
+      beamG.addColorStop(0, 'rgba(0,0,0,0)');
+      beamG.addColorStop(0.3, c1);
+      beamG.addColorStop(0.75, c2);
+      beamG.addColorStop(1, '#ffffff');
+      ctx.fillStyle = beamG;
+      ctx.fillRect(startX, sy - 9, len, 18);
+      ctx.fillStyle = c2;
+      ctx.fillRect(startX + (dir === 1 ? len * 0.15 : 0), sy - 4.5, len * 0.85, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(startX + (dir === 1 ? len * 0.28 : 0), sy - 2, len * 0.72, 4);
+      // Transverse crackling neon rings along beam
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      for (let r = 0; r < 3; r++) {
+        const rx = sx - dir * (r * 36 + ((nowSec * 90) % 28));
+        ctx.beginPath();
+        ctx.ellipse(rx, sy, 3.5, 11 - r * 1.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     } else {
       ctx.save();
@@ -3232,7 +3672,7 @@ export function drawMegaBossCutscene(
 }
 
 /**
- * Enlarged Bastera-armored Pixel Star Platinum Guardian (~1.75x size) beside the Knight during ORA ORA barrage!
+ * Towering Tall Masculine Anime Star Platinum Guardian beside the Knight during ORA ORA + Time-Stop!
  */
 export function drawStarPlatinumGuardian(
   ctx: CanvasRenderingContext2D,
@@ -3246,23 +3686,71 @@ export function drawStarPlatinumGuardian(
   const frame: 0 | 1 = Math.floor(time * 22) % 2 === 0 ? 0 : 1;
   const sp = getBakedStarPlatinumSprite(frame);
   const sx = Math.round(playerX - camX + 8);
-  const sy = Math.round(playerY - 26 + Math.sin(time * 18) * 2.5);
+  const sy = Math.round(playerY - 40 + Math.sin(time * 16) * 2.5);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = Math.min(0.96, remainingSec * 2.2);
   ctx.translate(sx, sy);
-  ctx.scale(facing * 1.75, 1.75);
-  ctx.drawImage(sp, -10, -8, 64, 52);
+  ctx.scale(facing * 1.45, 1.45);
+  ctx.drawImage(sp, -14, -10, 66, 78);
 
   // Enlarged floating ORA impact shockwaves in front of Star Platinum's fists
-  for (let i = 0; i < 5; i++) {
-    const t = (time * 10 + i * 0.2) % 1;
-    const fx = Math.round(30 + t * 44);
-    const fy = Math.round(3 + ((i * 9) % 28));
-    sRect(ctx, fx - 0.5, fy - 0.5, 11, 5, '#09060b');
-    sRect(ctx, fx, fy, 10, 4, i % 2 === 0 ? '#a78bfa' : '#fbbf24');
-    sRect(ctx, fx + 6, fy + 1, 4, 2, '#ffffff');
+  for (let i = 0; i < 6; i++) {
+    const t = (time * 11 + i * 0.17) % 1;
+    const fx = Math.round(32 + t * 48);
+    const fy = Math.round(4 + ((i * 9) % 34));
+    sRect(ctx, fx - 0.5, fy - 0.5, 12, 5, '#09060b');
+    sRect(ctx, fx, fy, 11, 4, i % 2 === 0 ? '#a78bfa' : '#fbbf24');
+    sRect(ctx, fx + 7, fy + 1, 4, 2, '#ffffff');
+  }
+  ctx.restore();
+}
+
+function drawChiliZapAura(
+  ctx: CanvasRenderingContext2D,
+  radius: number,
+  time: number,
+  alphaScale = 1,
+) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // Pulsing electric cyan-gold corona halo
+  const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, radius + 8);
+  grad.addColorStop(0, `rgba(254, 240, 138, ${(0.34 * alphaScale).toFixed(2)})`);
+  grad.addColorStop(0.55, `rgba(34, 211, 238, ${(0.38 * alphaScale).toFixed(2)})`);
+  grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius + 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Jagged crackling electrical bolts snapping continuously around Chili Pepper
+  const bolts = 6;
+  for (let b = 0; b < bolts; b++) {
+    const baseAng = (b / bolts) * Math.PI * 2 + Math.floor(time * 24) * 0.43;
+    const midR = radius * (0.68 + Math.sin(time * 40 + b * 2) * 0.14);
+    const outerR = radius + 4 + ((b * 3 + Math.floor(time * 28)) % 6);
+    const x1 = Math.cos(baseAng) * (radius * 0.38);
+    const y1 = Math.sin(baseAng) * (radius * 0.38);
+    const x2 = Math.cos(baseAng + 0.24) * midR;
+    const y2 = Math.sin(baseAng + 0.24) * midR;
+    const x3 = Math.cos(baseAng - 0.18) * outerR;
+    const y3 = Math.sin(baseAng - 0.18) * outerR;
+
+    ctx.strokeStyle = b % 2 === 0 ? '#22d3ee' : '#fde047';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    pRect(ctx, x3 - 1, y3 - 1, 2.5, 2.5, b % 2 === 0 ? '#fef08a' : '#e0f2fe');
   }
   ctx.restore();
 }
@@ -3283,19 +3771,19 @@ export function drawChiliPepperEntity(
   const sy = Math.round(playerY - 14 + Math.sin(time * 14) * 2.5);
   const frame: 0 | 1 = Math.floor(time * 14) % 2 === 0 ? 0 : 1;
   const sprite = getBakedStandWorldSprite('chili_pepper', frame);
+  const alpha = Math.min(0.96, remainingSec * 2.5);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.globalAlpha = Math.min(0.96, remainingSec * 2.5);
+  ctx.globalAlpha = alpha;
   ctx.translate(sx, sy);
   ctx.scale(facing, 1);
 
-  // Crackling outer electrical aura
-  ctx.strokeStyle = frame === 0 ? '#22d3ee' : '#fef08a';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(0, 4, 20 + Math.sin(time * 28) * 2.5, 0, Math.PI * 2);
-  ctx.stroke();
+  // Vivid crackling electrical zapping aura around Chili Pepper
+  ctx.save();
+  ctx.translate(0, 4);
+  drawChiliZapAura(ctx, 22 + Math.sin(time * 28) * 2, time, alpha);
+  ctx.restore();
 
   // High-resolution 96x96 baked Stand sprite rendered crisply into 44x44 logical space
   ctx.drawImage(sprite, -22, -18, 44, 44);
@@ -3308,7 +3796,8 @@ export function drawChiliPepperEntity(
 }
 
 /**
- * High-Resolution Stand Summoning Manifestation for all 10 JJBA Stands when executing [3].
+ * Tall Heroic Anime Stand Summoning Manifestation for all 10 JJBA Stands when executing [3].
+ * Keeps Red Hot Chili Pepper compact while towering tall (~74px) for all other 9 Stands!
  */
 export function drawJjbaStandSprite(
   ctx: CanvasRenderingContext2D,
@@ -3321,8 +3810,9 @@ export function drawJjbaStandSprite(
   alpha: number,
 ) {
   const def = STANDS[standId];
-  const sx = Math.round(x - camX + 8 - facing * 16);
-  const sy = Math.round(y - 18 + Math.sin(time * 12) * 2.5);
+  const isChili = standId === 'chili_pepper';
+  const sx = Math.round(x - camX + 8 - facing * (isChili ? 16 : 20));
+  const sy = Math.round(y - (isChili ? 18 : 34) + Math.sin(time * 12) * 2.5);
   const frame: 0 | 1 = Math.floor(time * 12) % 2 === 0 ? 0 : 1;
   const sprite = getBakedStandWorldSprite(standId, frame);
 
@@ -3331,32 +3821,43 @@ export function drawJjbaStandSprite(
   ctx.globalAlpha = Math.max(0, Math.min(0.95, alpha));
   ctx.translate(sx, sy);
 
-  // Glowing Stand manifestation halo
+  // Glowing vibrant Stand manifestation halo
   ctx.fillStyle = def.primaryColor;
-  ctx.globalAlpha = Math.max(0, Math.min(0.36, alpha * 0.45));
+  ctx.globalAlpha = Math.max(0, Math.min(0.38, alpha * 0.48));
   ctx.beginPath();
-  ctx.arc(0, 6, 24, 0, Math.PI * 2);
+  ctx.arc(0, 6, isChili ? 24 : 32, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = def.accentColor;
-  ctx.lineWidth = 1.6;
-  ctx.globalAlpha = Math.max(0, Math.min(0.75, alpha * 0.8));
+  ctx.lineWidth = 1.8;
+  ctx.globalAlpha = Math.max(0, Math.min(0.82, alpha * 0.85));
   ctx.beginPath();
-  ctx.arc(0, 6, 21 + Math.sin(time * 16) * 2, time * 2, time * 2 + Math.PI * 1.45);
+  ctx.arc(0, 6, (isChili ? 21 : 28) + Math.sin(time * 16) * 2, time * 2, time * 2 + Math.PI * 1.45);
   ctx.stroke();
 
-  // Render facing Stand spirit cleanly from 96x96 HD baked atlas
+  if (isChili) {
+    ctx.save();
+    ctx.translate(0, 6);
+    drawChiliZapAura(ctx, 25, time, alpha);
+    ctx.restore();
+  }
+
+  // Render tall muscular anime Stand spirit (54x76 vs 48x48 for Chili Pepper)
   ctx.globalAlpha = Math.max(0, Math.min(0.98, alpha));
   ctx.save();
   ctx.scale(facing, 1);
-  ctx.drawImage(sprite, -24, -18, 48, 48);
+  if (isChili) {
+    ctx.drawImage(sprite, -24, -18, 48, 48);
+  } else {
+    ctx.drawImage(sprite, -27, -28, 54, 76);
+  }
   ctx.restore();
 
   // Floating menacing katakana (ゴゴゴ)
   ctx.fillStyle = def.accentColor;
-  ctx.font = 'bold 8px monospace';
-  ctx.fillText('ゴ', -26, -12 + Math.sin(time * 8) * 2);
-  ctx.fillText('ゴ', 20, -4 + Math.cos(time * 7) * 2);
+  ctx.font = 'bold 9px monospace';
+  ctx.fillText('ゴ', -30, -20 + Math.sin(time * 8) * 2);
+  ctx.fillText('ゴ', 22, -10 + Math.cos(time * 7) * 2);
   ctx.restore();
 }
 
@@ -3416,14 +3917,20 @@ export function drawStandGuardBarrier(
   ctx.stroke();
   ctx.restore();
 
-  // Equipped Stand positioned in braced forward guard stance
-  const standX = centerX + facing * 16;
-  const standY = centerY - 12 + Math.sin(time * 14) * 1.5;
+  // Equipped Stand positioned in braced tall forward guard stance
+  const isChili = standId === 'chili_pepper';
+  const standX = centerX + facing * 18;
+  const standY = centerY - (isChili ? 12 : 22) + Math.sin(time * 14) * 1.5;
   ctx.globalAlpha = alpha;
   ctx.save();
   ctx.translate(standX, standY);
   ctx.scale(facing, 1);
-  ctx.drawImage(sprite, -22, -22, 44, 44);
+  if (isChili) {
+    drawChiliZapAura(ctx, 26, time, alpha);
+    ctx.drawImage(sprite, -22, -22, 44, 44);
+  } else {
+    ctx.drawImage(sprite, -25, -28, 50, 70);
+  }
   ctx.restore();
 
   // Front guard shockwave bars

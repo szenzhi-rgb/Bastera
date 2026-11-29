@@ -165,6 +165,7 @@ export interface DungeonDesignTheme {
   stairColor: string;
   accentColor: string;
   monsterPool: EnemyArchetype[];
+  floorPools: [EnemyArchetype[], EnemyArchetype[], EnemyArchetype[]];
   mutation: DemonicBossMutation;
   bossPrimary: string;
   bossSecondary: string;
@@ -185,7 +186,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#38bdf8',
     stairColor: '#94a3b8',
     accentColor: '#38bdf8',
-    monsterPool: ['skeleton_guard', 'cursed_armor', 'shadow_bat', 'cultist_mage'],
+    monsterPool: ['skeleton_guard', 'cursed_armor', 'shadow_bat', 'cultist_mage', 'eldritch_tendril_fiend', 'raider_hell_executioner'],
+    floorPools: [
+      ['skeleton_guard', 'shadow_bat'],
+      ['cultist_mage', 'cursed_armor'],
+      ['eldritch_tendril_fiend', 'raider_hell_executioner'],
+    ],
     mutation: 'chained_executioner',
     bossPrimary: '#334155',
     bossSecondary: '#e2e8f0',
@@ -204,7 +210,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#f97316',
     stairColor: '#b45309',
     accentColor: '#fb923c',
-    monsterPool: ['raider_iron_golem', 'raider_abyssal_imp', 'bandit_pyromancer', 'demon_tank'],
+    monsterPool: ['raider_abyssal_imp', 'bandit_pyromancer', 'raider_iron_golem', 'demon_tank', 'eldritch_ichor_hound', 'raider_hell_executioner'],
+    floorPools: [
+      ['raider_abyssal_imp', 'bandit_archer'],
+      ['bandit_pyromancer', 'raider_iron_golem'],
+      ['demon_tank', 'raider_hell_executioner'],
+    ],
     mutation: 'magma_horn_colossus',
     bossPrimary: '#7c2d12',
     bossSecondary: '#f97316',
@@ -223,7 +234,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#e11d48',
     stairColor: '#9f1239',
     accentColor: '#fb7185',
-    monsterPool: ['gargoyle_charger', 'cultist_mage', 'demon_succubus', 'raider_hell_executioner'],
+    monsterPool: ['bandit_assassin', 'cultist_mage', 'demon_succubus', 'gargoyle_charger', 'eldritch_tendril_fiend', 'raider_hell_executioner'],
+    floorPools: [
+      ['bandit_assassin', 'shadow_bat'],
+      ['cultist_mage', 'demon_succubus'],
+      ['eldritch_tendril_fiend', 'raider_hell_executioner'],
+    ],
     mutation: 'six_eyed_seraph_rot',
     bossPrimary: '#881337',
     bossSecondary: '#fda4af',
@@ -242,7 +258,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#67e8f9',
     stairColor: '#7dd3fc',
     accentColor: '#22d3ee',
-    monsterPool: ['raider_frost_wraith', 'cursed_armor', 'gargoyle_charger', 'phantom_wisp'],
+    monsterPool: ['skeleton_guard', 'raider_frost_wraith', 'cursed_armor', 'phantom_wisp', 'gargoyle_charger', 'raider_void_acolyte'],
+    floorPools: [
+      ['skeleton_guard', 'bandit_archer'],
+      ['raider_frost_wraith', 'cursed_armor'],
+      ['gargoyle_charger', 'raider_void_acolyte'],
+    ],
     mutation: 'frost_abyss_archfiend',
     bossPrimary: '#0e7490',
     bossSecondary: '#cffafe',
@@ -261,7 +282,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#4ade80',
     stairColor: '#15803d',
     accentColor: '#84cc16',
-    monsterPool: ['raider_spore_stalker', 'hobgoblin', 'shadow_bat', 'eldritch_ichor_hound'],
+    monsterPool: ['goblin_normal', 'raider_spore_stalker', 'hobgoblin', 'shadow_bat', 'eldritch_ichor_hound', 'eldritch_tendril_fiend'],
+    floorPools: [
+      ['goblin_normal', 'shadow_bat'],
+      ['raider_spore_stalker', 'hobgoblin'],
+      ['eldritch_ichor_hound', 'eldritch_tendril_fiend'],
+    ],
     mutation: 'chitin_plague_lord',
     bossPrimary: '#14532d',
     bossSecondary: '#bef264',
@@ -280,7 +306,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#fbbf24',
     stairColor: '#d97706',
     accentColor: '#fde047',
-    monsterPool: ['raider_iron_golem', 'demon_lightning', 'raider_void_acolyte', 'cursed_armor'],
+    monsterPool: ['bandit_fighter', 'cursed_armor', 'raider_iron_golem', 'demon_lightning', 'raider_void_acolyte', 'raider_hell_executioner'],
+    floorPools: [
+      ['bandit_fighter', 'bandit_archer'],
+      ['cursed_armor', 'raider_iron_golem'],
+      ['demon_lightning', 'raider_void_acolyte'],
+    ],
     mutation: 'clockwork_beelzebub',
     bossPrimary: '#92400e',
     bossSecondary: '#fef08a',
@@ -299,7 +330,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#c084fc',
     stairColor: '#7e22ce',
     accentColor: '#e879f9',
-    monsterPool: ['raider_void_acolyte', 'demon_lightning', 'phantom_wisp', 'eldritch_tendril_fiend'],
+    monsterPool: ['phantom_wisp', 'raider_void_acolyte', 'demon_lightning', 'demon_succubus', 'eldritch_tendril_fiend', 'gargoyle_charger'],
+    floorPools: [
+      ['phantom_wisp', 'shadow_bat'],
+      ['raider_void_acolyte', 'demon_lightning'],
+      ['eldritch_tendril_fiend', 'gargoyle_charger'],
+    ],
     mutation: 'astral_void_overlord',
     bossPrimary: '#4c1d95',
     bossSecondary: '#e9d5ff',
@@ -318,7 +354,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#ef4444',
     stairColor: '#b91c1c',
     accentColor: '#f87171',
-    monsterPool: ['eldritch_ichor_hound', 'eldritch_tendril_fiend', 'raider_hell_executioner', 'demon_tank'],
+    monsterPool: ['raider_abyssal_imp', 'cultist_mage', 'eldritch_ichor_hound', 'demon_tank', 'eldritch_tendril_fiend', 'raider_hell_executioner'],
+    floorPools: [
+      ['raider_abyssal_imp', 'bandit_brute'],
+      ['eldritch_ichor_hound', 'demon_tank'],
+      ['eldritch_tendril_fiend', 'raider_hell_executioner'],
+    ],
     mutation: 'flayed_rib_monarch',
     bossPrimary: '#7f1d1d',
     bossSecondary: '#fecaca',
@@ -337,7 +378,12 @@ export const DUNGEON_DESIGNS: Record<DungeonDesignId, DungeonDesignTheme> = {
     floorTrim: '#f59e0b',
     stairColor: '#dc2626',
     accentColor: '#fbbf24',
-    monsterPool: ['raider_hell_executioner', 'raider_abyssal_imp', 'raider_void_acolyte', 'eldritch_tendril_fiend'],
+    monsterPool: ['raider_abyssal_imp', 'demon_succubus', 'raider_void_acolyte', 'demon_lightning', 'raider_hell_executioner', 'eldritch_tendril_fiend'],
+    floorPools: [
+      ['raider_abyssal_imp', 'bandit_pyromancer'],
+      ['raider_void_acolyte', 'demon_lightning'],
+      ['raider_hell_executioner', 'eldritch_tendril_fiend'],
+    ],
     mutation: 'apocalypse_archdemon',
     bossPrimary: '#450a0a',
     bossSecondary: '#fde047',
@@ -431,7 +477,7 @@ export const RAIDER_DUNGEONS: RaiderDungeonDef[] = Array.from({ length: TOTAL_RA
   const noun = nounList[tierCopy % nounList.length];
   const requiredRank = rankForDungeonId(id);
   const rankIdx = RAIDER_RANK_ORDER.indexOf(requiredRank);
-  const floors = id >= 82 ? 5 : id >= 31 ? 4 : 3;
+  const floors = 3;
   const recommendedLevel = 1 + Math.floor(id * 0.45);
   const firstName = DEMON_FIRST_NAMES[(idx * 7 + tierCopy) % DEMON_FIRST_NAMES.length];
   const epithet = DEMON_EPITHETS[(idx * 5 + tierCopy * 3) % DEMON_EPITHETS.length];
@@ -446,6 +492,7 @@ export const RAIDER_DUNGEONS: RaiderDungeonDef[] = Array.from({ length: TOTAL_RA
     floors,
     recommendedLevel,
     monsterPool: theme.monsterPool,
+    floorPools: theme.floorPools,
     bossName: `${firstName}, ${epithet}`,
     bossTitle: `Floor ${floors} Demon Overlord · ${theme.label}`,
     bossMutation: theme.mutation,
@@ -696,15 +743,19 @@ export function createRaiderFloorEnemies(
   floor: number,
   playerLevel = 1,
 ): EnemyState[] {
+  const raiderFloor: 1 | 2 | 3 = floor >= 3 ? 3 : floor === 2 ? 2 : 1;
   const isBossFloor = floor >= dungeon.floors;
-  const count = isBossFloor ? 2 : 4 + Math.min(3, Math.floor((floor + dungeon.id / 25)));
+  const count = isBossFloor ? 2 : 4 + Math.min(3, Math.floor(floor + dungeon.id / 25));
   const difficultyScale =
-    (1 + dungeon.id * 0.045 + (floor - 1) * 0.16) *
+    (1 + dungeon.id * 0.045 + (raiderFloor - 1) * 0.24) *
     (1 + Math.max(0, playerLevel - 1) * 0.07);
+
+  const themePool = dungeon.floorPools?.[raiderFloor - 1] ?? DUNGEON_DESIGNS[dungeon.design].floorPools[raiderFloor - 1] ?? dungeon.monsterPool;
+  const floorPrefix = raiderFloor === 3 ? 'Nightmare ' : raiderFloor === 2 ? 'Mutated ' : '';
 
   const enemies: EnemyState[] = [];
   for (let i = 0; i < count; i++) {
-    const arch = dungeon.monsterPool[(i + floor + dungeon.id) % dungeon.monsterPool.length];
+    const arch = themePool[(i + dungeon.id) % themePool.length];
     const isFlying =
       arch === 'shadow_bat' ||
       arch === 'demon_succubus' ||
@@ -715,7 +766,8 @@ export function createRaiderFloorEnemies(
       arch === 'demon_tank' ||
       arch === 'cursed_armor' ||
       arch === 'raider_iron_golem' ||
-      arch === 'raider_hell_executioner';
+      arch === 'raider_hell_executioner' ||
+      raiderFloor === 3;
 
     const w = isHeavy ? 26 : isFlying ? 19 : 21;
     const h = isHeavy ? 34 : isFlying ? 22 : 28;
@@ -723,11 +775,12 @@ export function createRaiderFloorEnemies(
     const baseDmg = isHeavy ? 18 : isFlying ? 14 : 15;
     const spawnX = isBossFloor ? 480 + i * 260 : 340 + i * Math.floor(1100 / Math.max(1, count));
     const spawnY = FLOOR_Y - (isFlying ? 60 + (i % 2) * 14 : h);
+    const floorSizeMult = raiderFloor === 3 ? 1.24 : raiderFloor === 2 ? 1.12 : 1.0;
 
     enemies.push({
       id: `rd_en_${dungeon.id}_f${floor}_${i}_${Date.now()}`,
       archetype: arch,
-      name: ARCH_LABELS[arch] ?? 'Dungeon Fiend',
+      name: `${floorPrefix}${ARCH_LABELS[arch] ?? 'Dungeon Fiend'}`,
       x: spawnX,
       y: spawnY,
       vx: 0,
@@ -747,12 +800,13 @@ export function createRaiderFloorEnemies(
           : dungeon.design === 'obsidian_forge' || dungeon.design === 'flesh_labyrinth' || dungeon.design === 'pandemonium_citadel'
             ? 'volcano'
             : 'castle',
-      rewardGold: Math.round((22 + dungeon.id * 1.6) * (isHeavy ? 1.35 : 1)),
+      rewardGold: Math.round((22 + dungeon.id * 1.6) * (isHeavy ? 1.35 : 1) * (1 + (raiderFloor - 1) * 0.2)),
       koTimer: 0.32,
-      attackDamage: Math.round(baseDmg * (1 + dungeon.id * 0.025 + (floor - 1) * 0.1)),
+      attackDamage: Math.round(baseDmg * (1 + dungeon.id * 0.025 + (raiderFloor - 1) * 0.14)),
       isDungeonBoss: false,
-      sizeScale: isHeavy ? 1.18 : 1.04,
-      darkness: dungeon.id >= 60 ? 0.12 : 0,
+      sizeScale: Number(((isHeavy ? 1.14 : 1.02) * floorSizeMult).toFixed(2)),
+      darkness: raiderFloor === 3 ? 0.22 : raiderFloor === 2 ? 0.1 : dungeon.id >= 60 ? 0.08 : 0,
+      raiderFloor,
     });
   }
   return enemies;

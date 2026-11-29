@@ -79,7 +79,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
             <ul className="font-pixel-mono text-[10px] text-amber-100/90 space-y-1">
               <li>* Complete invincibility to blades, hazards &amp; projectiles for 1.5s</li>
               <li>* +30% movement speed burst for aggressive positioning or escapes</li>
-              <li>* Leaking white aura wisps &amp; luminous dash afterimages (6.0s cooldown)</li>
+              <li>* Leaking white aura wisps (+0.7s duration per skill used, 2.5s CD)</li>
             </ul>
           </div>
 

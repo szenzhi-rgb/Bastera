@@ -1,7 +1,17 @@
 import React from 'react';
 import { WEAPONS, WEAPON_SHOP_ORDER } from '../game/data';
-import type { HudSnapshot, WeaponId } from '../game/types';
+import { getWeaponComboPower } from '../game/rules';
+import type { HudSnapshot, WeaponId, WeaponRarity } from '../game/types';
 import { PixelWeaponIcon } from './PixelPortrait';
+
+const RARITY_COLORS: Record<WeaponRarity, string> = {
+  Common: 'border-slate-400/70 text-slate-200 bg-slate-900/90',
+  Uncommon: 'border-lime-400/80 text-lime-300 bg-lime-950/80',
+  Rare: 'border-sky-400/85 text-sky-300 bg-sky-950/80',
+  Epic: 'border-purple-400/90 text-purple-200 bg-purple-950/85',
+  Legendary: 'border-amber-300 text-amber-200 bg-amber-950/85',
+  Mythic: 'border-rose-400 text-orange-200 bg-[#3a0d12]',
+};
 
 interface WeaponShopModalProps {
   hud: HudSnapshot;
@@ -69,6 +79,7 @@ export const WeaponShopModal: React.FC<WeaponShopModalProps> = ({
             const price = w.shopPrice ?? 0;
             const canAfford = hud.gold >= price;
             const lengthPct = Math.min(100, Math.round((w.visualLength / 32) * 100));
+            const comboPower = getWeaponComboPower(wid);
 
             return (
               <div
@@ -92,27 +103,25 @@ export const WeaponShopModal: React.FC<WeaponShopModalProps> = ({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-1.5">
                       <span className="font-display text-sm font-bold text-amber-50 truncate">
                         {w.name}
                       </span>
                       <span
-                        className="px-1.5 py-0.5 border font-pixel-mono text-[9px] font-bold shrink-0"
-                        style={{
-                          borderColor: w.color,
-                          color: w.color,
-                          backgroundColor: '#0e090a',
-                        }}
+                        className={`px-1.5 py-0.5 border font-pixel-mono text-[8.5px] font-bold uppercase shrink-0 ${RARITY_COLORS[w.rarity]}`}
                       >
-                        {w.specialLabel}
+                        {w.rarity}
                       </span>
                     </div>
                     <div className="font-pixel-mono text-[10px] text-amber-300 mt-0.5 flex items-center gap-2 flex-wrap">
                       <span>DMG {w.damage}{w.damageMultiplier ? ` (×${w.damageMultiplier})` : ''}</span>
                       <span>· RNG {w.range}px</span>
-                      <span>· SIZE {w.visualLength}×{w.visualWidth}</span>
+                      <span style={{ color: w.color }}>· {w.specialLabel}</span>
                     </div>
-                    <p className="text-xs text-amber-100/80 mt-1 leading-snug">{w.description}</p>
+                    <p className="text-[11px] text-amber-100/80 mt-1 leading-snug">{w.description}</p>
+                    <div className="font-pixel-mono text-[9.5px] text-yellow-200/95 mt-1 leading-snug">
+                      2x Slash ({comboPower.multiplier}× · 1.8s CD): <span className="font-bold">{w.comboFinisherName}</span>
+                    </div>
                   </div>
                 </div>
 

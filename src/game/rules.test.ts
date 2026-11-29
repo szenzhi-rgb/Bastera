@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   BOSSES_PER_BIOME,
   BOSS_DEFEATED_SCALING_BASE,
+  GUNS,
+  GUN_ORDER,
   ORB_DROP_CHANCE,
   POTION_SHOP_IDS,
   STANDS,
@@ -23,10 +25,15 @@ import {
 } from './data';
 import { CHUNK_WIDTH, FLOOR_Y, generateChunk, getBiomeForChunk } from './worldGen';
 import {
+  GUN_DASH_RAY_COOLDOWN,
+  GUN_QUICK_COMBO_COOLDOWN,
+  GUN_SPEED_BOOST_DURATION,
+  GUN_SPEED_BOOST_MULTIPLIER,
   STAND_GUARD_COOLDOWN,
   STAND_GUARD_DURATION,
   WHITE_AURA_COOLDOWN,
   WHITE_AURA_DURATION,
+  WHITE_AURA_SKILL_BONUS_SECONDS,
   WHITE_AURA_SPEED_MULTIPLIER,
   activateStandGuard,
   activateWhiteAuraDash,
@@ -34,8 +41,10 @@ import {
   allocateStatPoint,
   applyDamageToBoss,
   assignSkillToSlot,
+  buyOrEquipGun,
   buyOrEquipStand,
   calculateAttackDamage,
+  calculateGunShotDamage,
   computeWeaponHitbox,
   craftWeapon,
   createInitialInventory,
@@ -43,14 +52,21 @@ import {
   equipWeapon,
   getMonsterLevelMultiplier,
   grantKillStatPoints,
+  isGunAllowedInRealm,
   recordBossFightProgress,
   rollMonsterOrbDrop,
   startWeaponAttack,
   stepPlayerPhysics,
+  switchPlayerWeaponMode,
+  triggerGunDashRay,
+  triggerGunQuickCombo,
   triggerPlayerDash,
   triggerSkillSlot,
   triggerSpinPokeDash,
   updateWarriorCustomization,
+  WEAPON_QUICK_COMBO_COOLDOWN,
+  getWeaponComboPower,
+  triggerWeaponQuickCombo,
   useInventoryItem,
 } from './rules';
 import {
@@ -80,6 +96,7 @@ import {
   GUILD_MISSIONS,
   ISEKAI_IDLE_TRANSPORT_SECONDS,
   ISEKAI_ROOM_BOUNDS,
+  JJK_DAMAGE_MULTIPLIER,
   JJK_DOMAINS,
   MISSIONS_REQUIRED_PER_RANK,
   PURPLE_FLAME_SKILLS,
@@ -90,6 +107,8 @@ import {
   WARDROBE_CATALOG,
   applyHotSpringRest,
   applySideQuestDialogueChoice,
+  buildElfCoronationCutsceneBeats,
+  buildElfDinnerCutsceneBeats,
   buildIsekaiRoomInteractables,
   buildIsekaiRoomPlatforms,
   buyOrEquipWardrobeItem,
@@ -103,6 +122,9 @@ import {
   createDemonKingStageMinions,
   createDemonRealmWave,
   createDungeonSectorEnemies,
+  createElfAmbushWave,
+  createElfKingdomNpcs,
+  createElfSwordsmanAlly,
   createGoblinDungeonWave,
   createGuildNpcs,
   createInitialSideQuestProgress,
@@ -125,6 +147,16 @@ import {
   stepTownRaidAi,
   stepTownRebuildNpcs,
 } from './isekai';
+import {
+  RAIDER_DUNGEONS,
+  RAIDER_RANKS,
+  createRaiderDemonicBoss,
+  createRaiderFloorEnemies,
+  getRaiderDungeonById,
+  getRaiderRankForPoints,
+  isRaiderDungeonUnlocked,
+  stepRaiderDemonicBoss,
+} from './raiderGuild';
 
 test('world generates 15 unique bosses across 3 biomes (1-5 castle, 6-10 volcano, 11-15 forest)', () => {
   const names = new Set<string>();
@@ -619,7 +651,7 @@ test('boss difficulty scales +40% every 5 bosses and Gyro Zeppeli spawns after 1
   assert.equal(gyroDef.index, 16);
   assert.equal(gyroDef.name, 'Gyro Zeppeli');
   assert.equal(gyroDef.isGyroBoss, true);
-  assert.equal(gyroDef.maxHp, player.maxHp * 6);
+  assert.equal(gyroDef.maxHp, player.maxHp * 12);
   assert.equal(gyroDef.gyroAttackDamage, playerAtk);
   assert.ok((gyroDef.emotes?.length ?? 0) >= 3);
 
@@ -1017,7 +1049,8 @@ test('3x monster HP, 1.9x per-boss-defeated Citadel scaling, endless dungeon dis
   duel.roundPhase = 'fighting';
   assert.equal(duel.maxHp, p.maxHp * 3);
   assert.equal(duel.hp, p.maxHp * 3);
-  assert.equal(duel.matchedAtk, Math.round(calculateAttackDamage(p, 1, false)));
+  assert.equal(JJK_DAMAGE_MULTIPLIER, 2);
+  assert.equal(duel.matchedAtk, Math.round(calculateAttackDamage(p, 1, false) * JJK_DAMAGE_MULTIPLIER));
 
   const arenaPlatforms = buildIsekaiRoomPlatforms('dueling_arena');
   // Incoming projectile triggers OP Flash-Step Dodge with i-frames
@@ -1071,9 +1104,9 @@ test('Town Raid (Rimuru Tempest / Goblin Slayer), NPC house rebuilding, 16 JJK D
   const atk = Math.round(calculateAttackDamage(player, 1, false));
   const rimuru = createTownRaidBoss('rimuru_tempest', player.maxHp, atk);
   const gs = createTownRaidBoss('goblin_slayer', player.maxHp, atk);
-  assert.equal(rimuru.maxHp, player.maxHp * 6);
+  assert.equal(rimuru.maxHp, player.maxHp * 12);
   assert.equal(rimuru.attackDamage, atk);
-  assert.equal(gs.maxHp, player.maxHp * 6);
+  assert.equal(gs.maxHp, player.maxHp * 12);
 
   const houses = createTownHouseStates();
   assert.ok(houses.length >= 8);
@@ -1373,10 +1406,258 @@ test('Double-Tap Dash activates White Aura Overdrive (1.5s invincibility + 30% s
   assert.equal(player.standGuardTimer, 0);
 });
 
+test('Bosses cast 1 skill automatically every 12% HP drop, Elf Kingdom dinner & crown persist, and Raider Guild has 108 dungeons across 8 ranks', () => {
+  // 1. Town Raid boss auto-casts 1 skill on each 12% HP drop
+  const player = createInitialPlayer();
+  player.maxHp = 200;
+  player.hp = 200;
+  const raidBoss = createTownRaidBoss('rimuru_tempest', 200, 30);
+  const houses = createTownHouseStates();
+  raidBoss.aoeCooldown = 99; // ensure threshold cast fires independently of cooldown
+  raidBoss.hp = Math.floor(raidBoss.maxHp * 0.87); // dropped past 12% threshold
+  const firstDrop = stepTownRaidAi(raidBoss, player, houses, 0.016, { minX: 20, maxX: 3680 }, FLOOR_Y);
+  assert.ok(firstDrop.usedSkillName !== null);
+  assert.ok(firstDrop.spawnedZones.length >= 1 || firstDrop.spawnedProjectiles.length >= 1);
 
+  // 2. Raider Guild 108 unique dungeons, 8 ranks, demonic boss 2x HP & 12% HP-drop skill trigger
+  assert.equal(RAIDER_DUNGEONS.length, 108);
+  assert.equal(RAIDER_RANKS.length, 8);
+  assert.equal(getRaiderRankForPoints(0), 'Bronze');
+  assert.equal(getRaiderRankForPoints(3000), 'Monarch');
+  const d1 = getRaiderDungeonById(1);
+  assert.ok(d1 !== undefined);
+  assert.equal(isRaiderDungeonUnlocked(d1, 'Bronze'), true);
+  const d108 = getRaiderDungeonById(108);
+  assert.ok(d108 !== undefined);
+  assert.equal(isRaiderDungeonUnlocked(d108, 'Bronze'), false);
+  assert.equal(isRaiderDungeonUnlocked(d108, 'Monarch'), true);
 
+  const floorEnemies = createRaiderFloorEnemies(d1, 1, 1);
+  assert.ok(floorEnemies.length >= 3);
+  const demonBoss = createRaiderDemonicBoss(d1, 1);
+  assert.ok(demonBoss.maxHp >= 1000);
+  demonBoss.hp = Math.floor(demonBoss.maxHp * 0.87);
+  const demonStep = stepRaiderDemonicBoss(demonBoss, player.x, player.y, 0.016, 1.0);
+  assert.ok(demonBoss.activeSkillBanner !== null);
+  assert.ok(demonStep.spawnZones.length >= 1 || demonStep.spawnProjectiles.length >= 1 || demonBoss.state === 'frenzy_charge');
 
+  // 3. Elf Kingdom of Aethelgard invite, banquet cutscenes, AI ally & Emerald Crown persistence
+  const townInteractables = buildIsekaiRoomInteractables('isekai_town');
+  assert.ok(townInteractables.some((p) => p.kind === 'elf_herald'));
+  assert.equal(parseCaravanDestination('Elf Kingdom', 'isekai_town', 'F', null, true).target, 'elf_kingdom');
+  assert.equal(parseCaravanDestination('Elf Kingdom', 'isekai_town', 'F', null, false).ok, false);
+  assert.ok(buildElfDinnerCutsceneBeats().length >= 4);
+  assert.ok(buildElfCoronationCutsceneBeats().length >= 3);
+  assert.equal(createElfSwordsmanAlly().role, 'elf_swordsman');
+  assert.ok(createElfKingdomNpcs('banquet_ready').length >= 4);
+  assert.ok(createElfAmbushWave(2, 1).some((e) => e.isDungeonBoss));
 
+  const inv = createInitialInventory();
+  const payload = createSavePayload({
+    saveId: 'elf_raider_slot',
+    playerName: 'AethelgardChampion',
+    biome: 'castle',
+    player,
+    inventory: inv,
+    defeatedBosses: new Set(),
+    discoveredSecrets: new Set(),
+    openedChests: new Set(),
+    volcanoBridgeFallTriggered: false,
+    darkSanctumDiscovered: false,
+    realm: 'elf_kingdom',
+    elfCrownUnlocked: true,
+    elfKingdomInvited: true,
+    elfKingdomStage: 'celebration',
+    raiderRank: 'Gold',
+    raiderPoints: 350,
+    clearedRaiderDungeons: [1, 2, 3],
+  });
+  const loaded = normalizeLoadedSave(JSON.parse(JSON.stringify(payload)));
+  assert.ok(loaded !== null);
+  assert.equal(loaded.elfCrownUnlocked, true);
+  assert.equal(loaded.elfKingdomStage, 'celebration');
+  assert.equal(loaded.raiderRank, 'Gold');
+  assert.deepEqual(loaded.clearedRaiderDungeons, [1, 2, 3]);
+});
 
+test('All 12 weapons have unique price/rarity-scaled quick combos on 1.8s cooldown and 9 non-Chili-Pepper Stands feature anime skills', () => {
+  assert.equal(WEAPON_QUICK_COMBO_COOLDOWN, 1.8);
+  const allWeaponIds = Object.keys(WEAPONS) as Array<keyof typeof WEAPONS>;
+  assert.equal(allWeaponIds.length, 12);
+
+  const finisherNames = new Set(allWeaponIds.map((id) => WEAPONS[id].comboFinisherName));
+  assert.equal(finisherNames.size, 12);
+
+  // Power scales monotonically by weapon rarity & price
+  const claymorePower = getWeaponComboPower('claymore');
+  const venomPower = getWeaponComboPower('venom_twinblade');
+  const glaivePower = getWeaponComboPower('azure_glaive');
+  const reaperPower = getWeaponComboPower('crimson_reaper');
+  const odachiPower = getWeaponComboPower('thunder_odachi');
+  const excaliburPower = getWeaponComboPower('solar_excalibur');
+  const firePower = getWeaponComboPower('fire_sword');
+
+  assert.ok(venomPower.multiplier > claymorePower.multiplier);
+  assert.ok(glaivePower.multiplier > venomPower.multiplier);
+  assert.ok(reaperPower.multiplier > glaivePower.multiplier);
+  assert.ok(odachiPower.multiplier > reaperPower.multiplier);
+  assert.ok(excaliburPower.multiplier > odachiPower.multiplier);
+  assert.ok(firePower.multiplier >= excaliburPower.multiplier);
+  assert.ok(firePower.scaleFactor > claymorePower.scaleFactor);
+
+  // Trigger quick combo -> enforces 1.8s cooldown & expands weapon hitbox
+  const player = createInitialPlayer();
+  player.unlockedWeapons.push('solar_excalibur');
+  equipWeapon(player, 'solar_excalibur');
+  const baseHb = computeWeaponHitbox(player);
+
+  const first = triggerWeaponQuickCombo(player);
+  assert.equal(first.ok, true);
+  assert.equal(first.finisherName, WEAPONS.solar_excalibur.comboFinisherName);
+  assert.equal(player.weaponComboCooldown, 1.8);
+  assert.ok((player.weaponComboActiveTimer ?? 0) > 0);
+  const comboHb = computeWeaponHitbox(player);
+  assert.ok(comboHb.w > baseHb.w);
+  assert.ok(comboHb.h > baseHb.h);
+
+  // Second attempt immediately blocked until 1.8s cooldown finishes
+  const blocked = triggerWeaponQuickCombo(player);
+  assert.equal(blocked.ok, false);
+
+  const floor = [{ id: 'test_floor', x: -500, y: FLOOR_Y, w: 3000, h: 44, kind: 'floor' as const }];
+  stepPlayerPhysics(player, { left: false, right: false, jumpJustPressed: false, jumpHeld: false }, floor, 1.85);
+  assert.equal(player.weaponComboCooldown, 0);
+  const second = triggerWeaponQuickCombo(player);
+  assert.equal(second.ok, true);
+
+  // All 10 Stands exist; Chili Pepper stays intact while other 9 have detailed anime skills
+  assert.equal(STAND_ORDER.length, 10);
+  assert.ok(STANDS.chili_pepper.name.includes('Red Hot Chili Pepper'));
+  assert.ok(STANDS.star_platinum.abilityName.includes('Star Finger'));
+  assert.ok(STANDS.killer_queen.abilityName.includes('Sheer Heart Attack'));
+  assert.ok(STANDS.golden_experience.roleTag.includes('Life Lotus'));
+});
+
+test('3-floor Raids with distinct escalating monsters, 10 PG3D Guns + Magic Stones + Dungeon Lock, and Aura +0.7s/2.5s cooldown', () => {
+  // 1. All 108 Raids have exactly 3 floors and distinct zero-overlap monsters across F1 -> F2 -> F3
+  for (const d of RAIDER_DUNGEONS) {
+    assert.equal(d.floors, 3);
+    assert.ok(d.floorPools !== undefined);
+    assert.notEqual(d.floorPools[0], d.floorPools[1]);
+    assert.notEqual(d.floorPools[1], d.floorPools[2]);
+    assert.notEqual(d.floorPools[0], d.floorPools[2]);
+  }
+  const d1 = getRaiderDungeonById(1)!;
+  const f1 = createRaiderFloorEnemies(d1, 1, 1);
+  const f2 = createRaiderFloorEnemies(d1, 2, 1);
+  const f3 = createRaiderFloorEnemies(d1, 3, 1);
+  assert.equal(f1[0].raiderFloor, 1);
+  assert.equal(f2[0].raiderFloor, 2);
+  assert.equal(f3[0].raiderFloor, 3);
+  assert.notEqual(f1[0].archetype, f2[0].archetype);
+  assert.notEqual(f2[0].archetype, f3[0].archetype);
+  assert.ok(f3[0].maxHp > f2[0].maxHp && f2[0].maxHp > f1[0].maxHp);
+  assert.ok(f3[0].h >= f2[0].h && f2[0].h >= f1[0].h);
+
+  // 2. 10 PG3D Guns with Magic Stone shop purchase, balanced damage, Dungeon lock, 3s AoE Combo & 3s Dash-Ray +40% speed
+  assert.equal(GUN_ORDER.length, 10);
+  assert.equal(GUN_QUICK_COMBO_COOLDOWN, 3.0);
+  assert.equal(GUN_DASH_RAY_COOLDOWN, 3.0);
+  assert.equal(GUN_SPEED_BOOST_DURATION, 1.5);
+  assert.equal(GUN_SPEED_BOOST_MULTIPLIER, 1.4);
+
+  const p = createInitialPlayer();
+  const poorBuy = buyOrEquipGun(p, 'pixel_peacemaker', 'raider_guild');
+  assert.equal(poorBuy.ok, false);
+
+  p.magicStones = 60;
+  const bought = buyOrEquipGun(p, 'pixel_peacemaker', 'raider_guild');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.purchased, true);
+  assert.equal(p.equippedGun, 'pixel_peacemaker');
+  assert.equal(p.weaponMode, 'gun');
+  assert.equal(p.magicStones, 60 - GUNS.pixel_peacemaker.magicStoneCost);
+
+  // Guns stay balanced vs endgame sword hits
+  const topGunShot = calculateGunShotDamage(p, 'quantum_ultimatum', 1);
+  assert.ok(topGunShot > 0 && topGunShot <= 40);
+
+  // Blocked inside Dungeons, allowed in Raids and Open Realms
+  assert.equal(isGunAllowedInRealm('citadel'), false);
+  assert.equal(isGunAllowedInRealm('goblin_dungeon'), false);
+  assert.equal(isGunAllowedInRealm('demon_realm'), false);
+  assert.equal(isGunAllowedInRealm('raider_dungeon'), true);
+  assert.equal(isGunAllowedInRealm('isekai_town'), true);
+
+  const lockedInDungeon = switchPlayerWeaponMode(p, 'gun', 'goblin_dungeon');
+  assert.equal(lockedInDungeon.ok, false);
+  assert.equal(p.weaponMode, 'sword');
+
+  const enabledInRaid = switchPlayerWeaponMode(p, 'gun', 'raider_dungeon');
+  assert.equal(enabledInRaid.ok, true);
+  assert.equal(p.weaponMode, 'gun');
+
+  // Double-shoot triggers AoE combo with 3s cooldown
+  const aoe1 = triggerGunQuickCombo(p);
+  assert.equal(aoe1.ok, true);
+  assert.equal(p.gunComboCooldown, 3.0);
+  assert.equal(triggerGunQuickCombo(p).ok, false);
+
+  // Shoot + Dash triggers Energy Ray & +40% speed boost for 1.5s with 3s cooldown
+  const ray1 = triggerGunDashRay(p);
+  assert.equal(ray1.ok, true);
+  assert.equal(p.gunDashRayCooldown, 3.0);
+  assert.equal(p.gunSpeedBoostTimer, 1.5);
+  assert.equal(triggerGunDashRay(p).ok, false);
+
+  // Verify +40% speed multiplier actually applies in stepPlayerPhysics
+  const flatFloor = [{ id: 'test_floor', x: -500, y: FLOOR_Y, w: 3000, h: 44, kind: 'floor' as const }];
+  const baseline = createInitialPlayer();
+  baseline.onGround = true;
+  baseline.y = FLOOR_Y - baseline.h;
+  const boosted = createInitialPlayer();
+  boosted.onGround = true;
+  boosted.y = FLOOR_Y - boosted.h;
+  boosted.gunSpeedBoostTimer = 1.5;
+  stepPlayerPhysics(baseline, { left: false, right: true, jumpJustPressed: false, jumpHeld: false }, flatFloor, 0.25);
+  stepPlayerPhysics(boosted, { left: false, right: true, jumpJustPressed: false, jumpHeld: false }, flatFloor, 0.25);
+  assert.ok(boosted.x > baseline.x + 12);
+
+  // 3. White Aura cooldown = 2.5s and +0.7s duration per skill used
+  assert.equal(WHITE_AURA_COOLDOWN, 2.5);
+  assert.equal(WHITE_AURA_SKILL_BONUS_SECONDS, 0.7);
+  const auraPlayer = createInitialPlayer();
+  assert.equal(triggerSkillSlot(auraPlayer, 0).ok, true);
+  assert.equal(auraPlayer.auraSkillBonus, 0.7);
+  assert.equal(triggerSkillSlot(auraPlayer, 1).ok, true);
+  assert.equal(auraPlayer.auraSkillBonus, 1.4);
+  assert.equal(activateWhiteAuraDash(auraPlayer), true);
+  assert.equal(auraPlayer.whiteAuraCooldown, 2.5);
+  assert.equal(auraPlayer.whiteAuraTimer, Number((WHITE_AURA_DURATION + 1.4).toFixed(2)));
+  // Using a 3rd skill while Aura is active extends live timer by +0.7s as well!
+  assert.equal(triggerSkillSlot(auraPlayer, 2).ok, true);
+  assert.equal(auraPlayer.whiteAuraTimer, Number((WHITE_AURA_DURATION + 2.1).toFixed(2)));
+
+  // 4. Save/Load roundtrip preserves PG3D gun inventory, magic stones, weaponMode & auraSkillBonus
+  const savePayload = createSavePayload({
+    saveId: 'gun_aura_slot',
+    playerName: 'GunnerHero',
+    biome: 'castle',
+    player: p,
+    inventory: createInitialInventory(),
+    defeatedBosses: new Set(),
+    discoveredSecrets: new Set(),
+    openedChests: new Set(),
+    volcanoBridgeFallTriggered: false,
+    darkSanctumDiscovered: false,
+    realm: 'isekai_town',
+  });
+  const loaded = normalizeLoadedSave(JSON.parse(JSON.stringify(savePayload)));
+  assert.ok(loaded !== null);
+  assert.equal(loaded.player.equippedGun, 'pixel_peacemaker');
+  assert.equal(loaded.player.weaponMode, 'gun');
+  assert.equal(loaded.player.magicStones, 60 - GUNS.pixel_peacemaker.magicStoneCost);
+  assert.deepEqual(loaded.player.unlockedGuns, ['pixel_peacemaker']);
+});
 
 

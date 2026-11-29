@@ -1,4 +1,5 @@
 import {
+  GUNS,
   INITIAL_INVENTORY,
   ORB_DROP_CHANCE,
   ORB_IDS,
@@ -9,15 +10,18 @@ import {
 import type {
   ActiveBoss,
   EnemyState,
+  GunId,
   InventoryItem,
   OrbId,
   Platform,
   PlayerState,
+  RealmMode,
   SkillId,
   StandId,
   StatKey,
   WarriorCustomization,
   WeaponId,
+  WeaponMode,
   WeaponSpecialEffect,
 } from './types';
 
@@ -107,6 +111,18 @@ export function createInitialPlayer(): PlayerState {
     whiteAuraCooldown: 0,
     standGuardTimer: 0,
     standGuardCooldown: 0,
+    weaponComboCooldown: 0,
+    weaponComboActiveTimer: 0,
+    weaponMode: 'sword',
+    equippedGun: null,
+    unlockedGuns: [],
+    magicStones: 0,
+    gunFireCooldown: 0,
+    gunComboCooldown: 0,
+    gunComboActiveTimer: 0,
+    gunDashRayCooldown: 0,
+    gunSpeedBoostTimer: 0,
+    auraSkillBonus: 0,
   };
 }
 
@@ -145,7 +161,12 @@ export function stepPlayerPhysics(
   // Smooth horizontal acceleration & momentum preservation for long dashes
   const hotSpringSpeedMult = (player.hotSpringTimer ?? 0) > 0 ? 1.18 : 1;
   const whiteAuraSpeedMult = (player.whiteAuraTimer ?? 0) > 0 ? WHITE_AURA_SPEED_MULTIPLIER : 1;
-  const moveSpeed = (MOVE_SPEED + player.stats.speed * 6) * hotSpringSpeedMult * whiteAuraSpeedMult;
+  const gunSpeedMult = (player.gunSpeedBoostTimer ?? 0) > 0 ? GUN_SPEED_BOOST_MULTIPLIER : 1;
+  const moveSpeed =
+    (MOVE_SPEED + player.stats.speed * 6) *
+    hotSpringSpeedMult *
+    whiteAuraSpeedMult *
+    gunSpeedMult;
   const targetVx = moveDir * moveSpeed;
   const isDashing =
     Math.abs(player.vx) > moveSpeed + 20 &&
@@ -279,6 +300,27 @@ export function stepPlayerPhysics(
   if ((player.standGuardCooldown ?? 0) > 0) {
     player.standGuardCooldown = Math.max(0, (player.standGuardCooldown ?? 0) - dt);
   }
+  if ((player.weaponComboCooldown ?? 0) > 0) {
+    player.weaponComboCooldown = Math.max(0, (player.weaponComboCooldown ?? 0) - dt);
+  }
+  if ((player.weaponComboActiveTimer ?? 0) > 0) {
+    player.weaponComboActiveTimer = Math.max(0, (player.weaponComboActiveTimer ?? 0) - dt);
+  }
+  if ((player.gunFireCooldown ?? 0) > 0) {
+    player.gunFireCooldown = Math.max(0, (player.gunFireCooldown ?? 0) - dt);
+  }
+  if ((player.gunComboCooldown ?? 0) > 0) {
+    player.gunComboCooldown = Math.max(0, (player.gunComboCooldown ?? 0) - dt);
+  }
+  if ((player.gunComboActiveTimer ?? 0) > 0) {
+    player.gunComboActiveTimer = Math.max(0, (player.gunComboActiveTimer ?? 0) - dt);
+  }
+  if ((player.gunDashRayCooldown ?? 0) > 0) {
+    player.gunDashRayCooldown = Math.max(0, (player.gunDashRayCooldown ?? 0) - dt);
+  }
+  if ((player.gunSpeedBoostTimer ?? 0) > 0) {
+    player.gunSpeedBoostTimer = Math.max(0, (player.gunSpeedBoostTimer ?? 0) - dt);
+  }
 
   for (let i = 0; i < 3; i++) {
     player.skillCooldowns[i] = Math.max(0, player.skillCooldowns[i] - dt);
@@ -294,9 +336,92 @@ export const DASH_COOLDOWN_SECONDS = 1.0;
 export const DASH_STAMINA_COST = 10;
 export const WHITE_AURA_DURATION = 1.5;
 export const WHITE_AURA_SPEED_MULTIPLIER = 1.3;
-export const WHITE_AURA_COOLDOWN = 6.0;
+export const WHITE_AURA_COOLDOWN = 2.5;
+export const WHITE_AURA_SKILL_BONUS_SECONDS = 0.7;
 export const STAND_GUARD_DURATION = 1.5;
 export const STAND_GUARD_COOLDOWN = 7.0;
+export const WEAPON_QUICK_COMBO_COOLDOWN = 1.8;
+export const GUN_QUICK_COMBO_COOLDOWN = 3.0;
+export const GUN_DASH_RAY_COOLDOWN = 3.0;
+export const GUN_SPEED_BOOST_DURATION = 1.5;
+export const GUN_SPEED_BOOST_MULTIPLIER = 1.4;
+
+const RARITY_COMBO_BASE: Record<string, number> = {
+  Common: 2.35,
+  Uncommon: 2.75,
+  Rare: 3.15,
+  Epic: 3.65,
+  Legendary: 4.25,
+  Mythic: 4.85,
+};
+
+export function getWeaponComboPower(weaponId: WeaponId): {
+  multiplier: number;
+  rarityBonus: number;
+  priceBonus: number;
+  scaleFactor: number;
+} {
+  const w = WEAPONS[weaponId];
+  const rarityBonus = RARITY_COMBO_BASE[w.rarity] ?? 2.35;
+  const priceBonus = Number(((w.shopPrice ?? 0) / 1800).toFixed(3));
+  const multiplier = Number((rarityBonus + priceBonus).toFixed(2));
+  const scaleFactor = Number(
+    (
+      1.35 +
+      (w.rarity === 'Mythic'
+        ? 0.65
+        : w.rarity === 'Legendary'
+          ? 0.52
+          : w.rarity === 'Epic'
+            ? 0.38
+            : w.rarity === 'Rare'
+              ? 0.25
+              : w.rarity === 'Uncommon'
+                ? 0.14
+                : 0) +
+      Math.min(0.25, (w.shopPrice ?? 0) / 7000)
+    ).toFixed(2),
+  );
+  return { multiplier, rarityBonus, priceBonus, scaleFactor };
+}
+
+export function triggerWeaponQuickCombo(player: PlayerState): {
+  ok: boolean;
+  weaponId: WeaponId;
+  multiplier: number;
+  finisherName: string;
+} {
+  const weapon = WEAPONS[player.equippedWeapon];
+  const power = getWeaponComboPower(player.equippedWeapon);
+  if ((player.weaponComboCooldown ?? 0) > 0) {
+    return {
+      ok: false,
+      weaponId: player.equippedWeapon,
+      multiplier: power.multiplier,
+      finisherName: weapon.comboFinisherName,
+    };
+  }
+  player.weaponComboCooldown = WEAPON_QUICK_COMBO_COOLDOWN;
+  player.weaponComboActiveTimer = 0.36;
+  player.isSpinDashAttack = false;
+  player.spinDashTimer = 0;
+  player.attackPhase = 'active';
+  player.attackTimer = 0.34;
+  player.comboStep = 3;
+  player.comboSubStep = 0;
+  player.comboSubTimer = 0.085;
+  player.comboWindowTimer = 0.9;
+  player.invulnTimer = Math.max(player.invulnTimer, 0.25);
+  player.vx = player.facing * (240 + player.stats.speed * 5);
+  player.squashX = 1.28;
+  player.squashY = 0.8;
+  return {
+    ok: true,
+    weaponId: player.equippedWeapon,
+    multiplier: power.multiplier,
+    finisherName: weapon.comboFinisherName,
+  };
+}
 
 export function triggerPlayerDash(player: PlayerState): boolean {
   if (player.dashCooldown > 0 || player.stamina < DASH_STAMINA_COST) return false;
@@ -314,13 +439,148 @@ export function activateWhiteAuraDash(player: PlayerState): boolean {
   if ((player.whiteAuraCooldown ?? 0) > 0 || (player.whiteAuraTimer ?? 0) > 0) {
     return false;
   }
-  player.whiteAuraTimer = WHITE_AURA_DURATION;
+  const duration = Number(
+    (WHITE_AURA_DURATION + (player.auraSkillBonus ?? 0)).toFixed(2),
+  );
+  player.whiteAuraTimer = duration;
   player.whiteAuraCooldown = WHITE_AURA_COOLDOWN;
-  player.invulnTimer = Math.max(player.invulnTimer, WHITE_AURA_DURATION);
+  player.invulnTimer = Math.max(player.invulnTimer, duration);
   player.vx = player.facing * Math.max(Math.abs(player.vx), 280);
   player.squashX = 1.22;
   player.squashY = 0.84;
   return true;
+}
+
+export function isGunAllowedInRealm(realm: RealmMode): boolean {
+  return realm !== 'citadel' && realm !== 'goblin_dungeon' && realm !== 'demon_realm';
+}
+
+export function switchPlayerWeaponMode(
+  player: PlayerState,
+  targetMode: WeaponMode,
+  realm: RealmMode,
+): { ok: boolean; mode: WeaponMode; message: string } {
+  if (targetMode === 'sword') {
+    player.weaponMode = 'sword';
+    return { ok: true, mode: 'sword', message: 'Switched to Sword combat mode.' };
+  }
+  if (!isGunAllowedInRealm(realm)) {
+    player.weaponMode = 'sword';
+    return {
+      ok: false,
+      mode: 'sword',
+      message: 'Guns cannot be used inside Dungeons! (Allowed in Raids & Open Realms)',
+    };
+  }
+  const unlocked = player.unlockedGuns ?? [];
+  if (!player.equippedGun && unlocked.length > 0) {
+    player.equippedGun = unlocked[0];
+  }
+  if (!player.equippedGun || !unlocked.includes(player.equippedGun)) {
+    player.weaponMode = 'sword';
+    return {
+      ok: false,
+      mode: 'sword',
+      message: 'Buy a PG3D Gun with Magic Stones at the Raider Guild first!',
+    };
+  }
+  player.weaponMode = 'gun';
+  return {
+    ok: true,
+    mode: 'gun',
+    message: `Equipped Gun: ${GUNS[player.equippedGun].name}!`,
+  };
+}
+
+export function buyOrEquipGun(
+  player: PlayerState,
+  gunId: GunId,
+  realm: RealmMode,
+): { ok: boolean; purchased: boolean; message: string } {
+  const def = GUNS[gunId];
+  const unlocked = [...(player.unlockedGuns ?? [])];
+  if (unlocked.includes(gunId)) {
+    player.unlockedGuns = unlocked;
+    player.equippedGun = gunId;
+    if (isGunAllowedInRealm(realm)) {
+      player.weaponMode = 'gun';
+    }
+    return {
+      ok: true,
+      purchased: false,
+      message: `Equipped ${def.name}!`,
+    };
+  }
+  const stones = player.magicStones ?? 0;
+  if (stones < def.magicStoneCost) {
+    return {
+      ok: false,
+      purchased: false,
+      message: `Need ${def.magicStoneCost} Magic Stones for ${def.name} (have ${stones}). Slay Raid Monsters!`,
+    };
+  }
+  player.magicStones = stones - def.magicStoneCost;
+  unlocked.push(gunId);
+  player.unlockedGuns = unlocked;
+  player.equippedGun = gunId;
+  if (isGunAllowedInRealm(realm)) {
+    player.weaponMode = 'gun';
+  }
+  return {
+    ok: true,
+    purchased: true,
+    message: `Unlocked & Equipped ${def.name}! (-${def.magicStoneCost} Magic Stones)`,
+  };
+}
+
+export function calculateGunShotDamage(
+  player: PlayerState,
+  gunId: GunId,
+  multiplier = 1,
+): number {
+  const gun = GUNS[gunId];
+  const attackBonus = player.stats.attack * 1.6;
+  const attackMult = 1 + player.stats.attack * 0.025;
+  const bossScaling = 1 + player.bossesDefeated * 0.035;
+  const potionMult = player.damageBoostTimer > 0 ? Math.max(1, player.damageBoostMultiplier) : 1;
+  return Math.max(
+    6,
+    Math.round((gun.damage + attackBonus) * attackMult * bossScaling * potionMult * multiplier),
+  );
+}
+
+export function triggerGunQuickCombo(
+  player: PlayerState,
+): { ok: boolean; gunId: GunId | null; comboName: string } {
+  const gunId = player.equippedGun ?? null;
+  if (!gunId) return { ok: false, gunId: null, comboName: '' };
+  const gun = GUNS[gunId];
+  if ((player.gunComboCooldown ?? 0) > 0) {
+    return { ok: false, gunId, comboName: gun.aoeComboName };
+  }
+  player.gunComboCooldown = GUN_QUICK_COMBO_COOLDOWN;
+  player.gunComboActiveTimer = 0.42;
+  player.squashX = 1.24;
+  player.squashY = 0.82;
+  return { ok: true, gunId, comboName: gun.aoeComboName };
+}
+
+export function triggerGunDashRay(
+  player: PlayerState,
+): { ok: boolean; gunId: GunId | null; rayName: string } {
+  const gunId = player.equippedGun ?? null;
+  if (!gunId) return { ok: false, gunId: null, rayName: '' };
+  const gun = GUNS[gunId];
+  if ((player.gunDashRayCooldown ?? 0) > 0) {
+    return { ok: false, gunId, rayName: gun.rayName };
+  }
+  player.gunDashRayCooldown = GUN_DASH_RAY_COOLDOWN;
+  player.gunSpeedBoostTimer = GUN_SPEED_BOOST_DURATION;
+  player.invulnTimer = Math.max(player.invulnTimer, 0.25);
+  player.vx = player.facing * (340 + player.stats.speed * 7);
+  player.squashX = 1.28;
+  player.squashY = 0.8;
+  return { ok: true, gunId, rayName: gun.rayName };
 }
 
 export function activateStandGuard(player: PlayerState): boolean {
@@ -423,30 +683,36 @@ export function startWeaponAttack(player: PlayerState): boolean {
 export function computeWeaponHitbox(player: PlayerState) {
   const weapon = WEAPONS[player.equippedWeapon];
   const isDino = (player.dinoFormTimer ?? 0) > 0;
+  const isQuickCombo = (player.weaponComboActiveTimer ?? 0) > 0;
+  const comboPower = isQuickCombo ? getWeaponComboPower(player.equippedWeapon) : null;
   const isSpinDash = player.isSpinDashAttack;
-  const isDoublePoke = player.comboStep === 2 && !isSpinDash;
-  const isTwinCrescent = weapon.id === 'crescent' && player.comboStep === 1 && !isSpinDash;
+  const isDoublePoke = player.comboStep === 2 && !isSpinDash && !isQuickCombo;
+  const isTwinCrescent = weapon.id === 'crescent' && player.comboStep === 1 && !isSpinDash && !isQuickCombo;
 
-  const baseW = isSpinDash
-    ? Math.round(weapon.range * 1.85)
-    : isDoublePoke
-      ? Math.round(weapon.range * 1.48)
-      : isTwinCrescent
-        ? Math.round(weapon.range * 1.65)
-        : weapon.range;
+  const baseW = isQuickCombo && comboPower
+    ? Math.round(weapon.range * comboPower.scaleFactor)
+    : isSpinDash
+      ? Math.round(weapon.range * 1.85)
+      : isDoublePoke
+        ? Math.round(weapon.range * 1.48)
+        : isTwinCrescent
+          ? Math.round(weapon.range * 1.65)
+          : weapon.range;
   const w = isDino ? Math.round(baseW * 1.38) : baseW;
-  const baseH = isSpinDash
-    ? Math.max(36, weapon.arcHeight + 10)
-    : isDoublePoke
-      ? Math.max(24, Math.round(weapon.arcHeight * 0.85))
-      : weapon.arcHeight + (player.comboStep === 3 ? 6 : 0);
+  const baseH = isQuickCombo && comboPower
+    ? Math.max(42, Math.round(weapon.arcHeight * Math.min(1.8, comboPower.scaleFactor)))
+    : isSpinDash
+      ? Math.max(36, weapon.arcHeight + 10)
+      : isDoublePoke
+        ? Math.max(24, Math.round(weapon.arcHeight * 0.85))
+        : weapon.arcHeight + (player.comboStep === 3 ? 6 : 0);
   const h = isDino ? Math.round(baseH * 1.35) : baseH;
 
   const x =
-    isTwinCrescent || isSpinDash
+    isTwinCrescent || isSpinDash || (isQuickCombo && (weapon.id === 'crescent' || weapon.id === 'crimson_reaper'))
       ? player.facing === 1
-        ? player.x - 4
-        : player.x + player.w - w + 4
+        ? player.x - 10
+        : player.x + player.w - w + 10
       : player.facing === 1
         ? player.x + player.w - 2
         : player.x - w + 2;
@@ -498,6 +764,15 @@ export function triggerSkillSlot(
   const skill = SKILLS[skillId];
   player.stamina -= skill.staminaCost;
   player.skillCooldowns[slotIndex] = skill.cooldown;
+  player.auraSkillBonus = Number(
+    ((player.auraSkillBonus ?? 0) + WHITE_AURA_SKILL_BONUS_SECONDS).toFixed(2),
+  );
+  if ((player.whiteAuraTimer ?? 0) > 0) {
+    player.whiteAuraTimer = Number(
+      ((player.whiteAuraTimer ?? 0) + WHITE_AURA_SKILL_BONUS_SECONDS).toFixed(2),
+    );
+    player.invulnTimer = Math.max(player.invulnTimer, player.whiteAuraTimer);
+  }
   return { ok: true, skillId };
 }
 

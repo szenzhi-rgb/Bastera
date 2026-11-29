@@ -1,7 +1,7 @@
 import { getBossFacialTraits } from './bossFaces';
-import { SKILLS, STANDS, WEAPONS } from './data';
+import { GUNS, SKILLS, STANDS, WEAPONS } from './data';
 import { DEFAULT_WARRIOR_CUSTOMIZATION } from './rules';
-import type { BiomeId, BossDef, SkillId, StandId, WarriorCustomization, WeaponId } from './types';
+import type { BiomeId, BossDef, GunId, SkillId, StandId, WarriorCustomization, WeaponId } from './types';
 
 export type AnimeExpression = 'smirk' | 'menacing' | 'wryyy' | 'grit';
 
@@ -2208,87 +2208,114 @@ export function getBakedSkillIcon(skillId: SkillId): HTMLCanvasElement {
 const starPlatinumCache = new Map<string, HTMLCanvasElement>();
 
 /**
- * Baked 128x104 (drawn at 64x52 logical) HD pixel-art Star Platinum guardian spirit styled in Bastera's royal armor:
- * Sculpted indigo-violet hair spikes, golden crown circlet, crimson sash, layered muscles, and ORA gauntlet barrage!
+ * Baked 128x152 (drawn tall beside the Knight) HD pixel-art Star Platinum guardian spirit:
+ * Tall muscular anime Jotaro Stand — spiky indigo hair, gold/ruby headband, broad pauldrons, sculpted abs,
+ * crimson sash/loincloth, armored boots, and blazing violet-gold ORA ORA gauntlet storm!
  */
 export function getBakedStarPlatinumSprite(frame: 0 | 1): HTMLCanvasElement {
-  const key = `sp_hd_${frame}`;
+  const key = `sp_hd_tall_${frame}`;
   const existing = starPlatinumCache.get(key);
   if (existing) return existing;
 
   const c = document.createElement('canvas');
   c.width = 128;
-  c.height = 104;
+  c.height = 152;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
 
-  // Ethereal royal aura wisps behind spirit
-  px(ctx, 4, 18, 8, 48, 'rgba(167, 139, 250, 0.34)');
-  px(ctx, 12, 8, 12, 62, 'rgba(139, 92, 246, 0.24)');
+  // Vibrant magenta-violet anime Stand aura
+  const aura = ctx.createRadialGradient(48, 72, 10, 48, 72, 68);
+  aura.addColorStop(0, 'rgba(139, 92, 246, 0.52)');
+  aura.addColorStop(0.6, 'rgba(236, 72, 153, 0.22)');
+  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, 128, 152);
 
-  // Flowing indigo-violet spiky hair + royal golden Bastera circlet
-  px(ctx, 24, 4, 30, 22, '#09060b');
-  px(ctx, 26, 6, 26, 18, '#312e81');
-  px(ctx, 20, 12, 9, 8, '#4c1d95');
-  px(ctx, 29, 2, 8, 9, '#6366f1');
-  px(ctx, 41, 4, 8, 9, '#4f46e5');
-  // Face + glowing cyan eyes + determined shadow brow
-  px(ctx, 31, 19, 22, 19, '#09060b');
-  px(ctx, 32, 20, 20, 17, '#7c3aed');
-  px(ctx, 34, 22, 16, 13, '#a78bfa');
-  px(ctx, 32, 18, 22, 4, '#fbbf24');
-  px(ctx, 40, 18, 4, 4, '#dc2626');
-  px(ctx, 37, 24, 6, 4, '#09060b');
-  px(ctx, 45, 24, 6, 4, '#09060b');
-  px(ctx, 39, 25, 4, 3, '#22d3ee');
-  px(ctx, 47, 25, 4, 3, '#22d3ee');
-  px(ctx, 40, 25, 2, 1, '#ffffff');
-  px(ctx, 48, 25, 2, 1, '#ffffff');
+  // Flowing spiky indigo-purple anime hair
+  px(ctx, 24, 4, 34, 24, '#09060b');
+  px(ctx, 26, 6, 30, 20, '#312e81');
+  px(ctx, 18, 10, 12, 10, '#4c1d95');
+  px(ctx, 28, 1, 9, 10, '#6366f1');
+  px(ctx, 40, 2, 10, 10, '#4f46e5');
+  px(ctx, 52, 8, 8, 9, '#4338ca');
 
-  // Sculpted violet torso + royal crimson sash + golden pauldrons
-  px(ctx, 23, 38, 38, 35, '#09060b');
-  px(ctx, 25, 40, 34, 31, '#6d28d9');
-  px(ctx, 29, 42, 24, 16, '#8b5cf6');
-  px(ctx, 31, 44, 9, 8, '#a78bfa');
-  px(ctx, 42, 44, 9, 8, '#a78bfa');
-  px(ctx, 33, 54, 16, 10, '#7c3aed');
-  // Crimson sash & star waist belt
-  px(ctx, 21, 38, 40, 6, '#9f1239');
-  px(ctx, 15, 44, 11, 20, '#be123c');
-  px(ctx, 27, 65, 30, 6, '#fbbf24');
-  px(ctx, 39, 65, 6, 6, '#fef08a');
-  // Armored Pauldrons with golden trim
-  px(ctx, 17, 37, 13, 15, '#09060b');
-  px(ctx, 18, 38, 11, 13, '#d97706');
-  px(ctx, 20, 40, 8, 7, '#fef08a');
-  px(ctx, 50, 37, 13, 15, '#09060b');
-  px(ctx, 51, 38, 11, 13, '#d97706');
-  px(ctx, 53, 40, 8, 7, '#fef08a');
+  // Sculpted masculine face, brow shadow, gold headband + red ruby jewel, glowing cyan eyes
+  px(ctx, 30, 19, 24, 21, '#09060b');
+  px(ctx, 32, 20, 20, 19, '#7c3aed');
+  px(ctx, 34, 22, 16, 15, '#a78bfa');
+  px(ctx, 35, 34, 14, 4, '#6d28d9'); // Strong jawline
+  px(ctx, 30, 18, 24, 4, '#fbbf24');
+  px(ctx, 40, 17, 5, 5, '#e11d48');
+  px(ctx, 36, 25, 6, 4, '#09060b');
+  px(ctx, 45, 25, 6, 4, '#09060b');
+  px(ctx, 37, 26, 4, 2, '#22d3ee');
+  px(ctx, 46, 26, 4, 2, '#22d3ee');
+  px(ctx, 38, 26, 2, 1, '#ffffff');
+  px(ctx, 47, 26, 2, 1, '#ffffff');
 
-  // Spectral lower taper
-  px(ctx, 28, 72, 24, 16, '#4c1d95');
-  px(ctx, 32, 88, 16, 10, '#7c3aed');
-  px(ctx, 36, 96, 8, 6, '#c4b5fd');
+  // Broad muscular chest, 6-pack abs & crimson anime scarf/sash
+  px(ctx, 20, 40, 44, 42, '#09060b');
+  px(ctx, 22, 42, 40, 38, '#6d28d9');
+  px(ctx, 26, 44, 15, 11, '#a78bfa'); // Left pec
+  px(ctx, 43, 44, 15, 11, '#a78bfa'); // Right pec
+  px(ctx, 32, 57, 8, 6, '#8b5cf6');
+  px(ctx, 42, 57, 8, 6, '#8b5cf6');
+  px(ctx, 32, 65, 8, 6, '#7c3aed');
+  px(ctx, 42, 65, 8, 6, '#7c3aed');
+  // Flowing crimson scarf & golden star waist belt
+  px(ctx, 18, 40, 48, 6, '#be123c');
+  px(ctx, 10, 45, 13, 24, '#e11d48');
+  px(ctx, 12, 47, 6, 18, '#fb7185');
+  px(ctx, 25, 74, 34, 6, '#fbbf24');
+  px(ctx, 39, 73, 7, 7, '#fef08a');
+
+  // Spiked golden-trimmed shoulder pauldrons
+  px(ctx, 12, 38, 16, 17, '#09060b');
+  px(ctx, 14, 40, 12, 13, '#d97706');
+  px(ctx, 16, 42, 8, 7, '#fde047');
+  px(ctx, 54, 38, 16, 17, '#09060b');
+  px(ctx, 56, 40, 12, 13, '#d97706');
+  px(ctx, 58, 42, 8, 7, '#fde047');
+
+  // Tall muscular legs, crimson loincloth, gold knee-guards & boots!
+  px(ctx, 24, 80, 16, 38, '#09060b');
+  px(ctx, 26, 81, 12, 35, '#5b21b6');
+  px(ctx, 27, 84, 8, 14, '#8b5cf6');
+  px(ctx, 42, 80, 16, 38, '#09060b');
+  px(ctx, 44, 81, 12, 35, '#6d28d9');
+  px(ctx, 45, 84, 8, 14, '#a78bfa');
+  // Crimson loincloth between legs
+  px(ctx, 34, 80, 14, 24, '#9f1239');
+  px(ctx, 37, 81, 8, 20, '#e11d48');
+  // Knee pads & dark armored boots
+  px(ctx, 25, 98, 14, 7, '#fbbf24');
+  px(ctx, 43, 98, 14, 7, '#fbbf24');
+  px(ctx, 23, 114, 18, 28, '#1e1b4b');
+  px(ctx, 25, 116, 14, 22, '#312e81');
+  px(ctx, 24, 135, 20, 8, '#fbbf24');
+  px(ctx, 41, 114, 18, 28, '#1e1b4b');
+  px(ctx, 43, 116, 14, 22, '#312e81');
+  px(ctx, 42, 135, 20, 8, '#fbbf24');
 
   // Rapid-fire ORA ORA spiked golden-violet punch barrage fists
-  const f1X = frame === 0 ? 68 : 88;
-  const f2X = frame === 0 ? 92 : 64;
-  const f3X = frame === 0 ? 78 : 98;
+  const f1X = frame === 0 ? 70 : 90;
+  const f2X = frame === 0 ? 94 : 66;
+  const f3X = frame === 0 ? 80 : 100;
 
-  px(ctx, 54, 34, f1X - 50, 4, '#ddd6fe');
-  px(ctx, 54, 50, f2X - 50, 4, '#c4b5fd');
-  px(ctx, 54, 62, f3X - 50, 4, '#fbbf24');
+  px(ctx, 56, 34, f1X - 52, 5, '#ddd6fe');
+  px(ctx, 56, 52, f2X - 52, 5, '#c4b5fd');
+  px(ctx, 56, 68, f3X - 52, 5, '#fbbf24');
 
   const drawFist = (fx: number, fy: number, w: number, h: number, main: string, knuck: string) => {
     px(ctx, fx, fy, w, h, '#09060b');
     px(ctx, fx + 2, fy + 2, w - 4, h - 4, main);
-    px(ctx, fx + 4, fy + 3, w - 10, 4, '#ddd6fe');
+    px(ctx, fx + 4, fy + 3, w - 10, 4, '#f5f3ff');
     px(ctx, fx + w - 8, fy + 2, 6, h - 4, knuck);
     px(ctx, fx + w, fy + 4, 5, h - 8, '#ffffff');
   };
-  drawFist(f1X, 28, 22, 14, '#a78bfa', '#fbbf24');
-  drawFist(f2X, 44, 24, 14, '#8b5cf6', '#fef08a');
-  drawFist(f3X, 58, 20, 12, '#a78bfa', '#fbbf24');
+  drawFist(f1X, 28, 24, 15, '#a78bfa', '#fbbf24');
+  drawFist(f2X, 46, 26, 15, '#8b5cf6', '#fef08a');
+  drawFist(f3X, 62, 22, 13, '#a78bfa', '#fbbf24');
 
   starPlatinumCache.set(key, c);
   return c;
@@ -2297,107 +2324,46 @@ export function getBakedStarPlatinumSprite(frame: 0 | 1): HTMLCanvasElement {
 const standWorldSpriteCache = new Map<string, HTMLCanvasElement>();
 
 /**
- * Baked 96x96 high-resolution world manifestation sprites for all 10 JJBA Stands!
+ * Baked high-resolution world manifestation sprites for all 10 JJBA Stands:
+ * All Stands EXCEPT Chili Pepper use a tall, muscular, colorful 112x156 anime silhouette!
  */
 export function getBakedStandWorldSprite(standId: StandId, frame: 0 | 1): HTMLCanvasElement {
-  const key = `${standId}_${frame}`;
+  const key = `${standId}_tall_${frame}`;
   const existing = standWorldSpriteCache.get(key);
   if (existing) return existing;
 
   const def = STANDS[standId] ?? STANDS.star_platinum;
-  const c = document.createElement('canvas');
-  c.width = 96;
-  c.height = 96;
-  const ctx = c.getContext('2d')!;
-  ctx.imageSmoothingEnabled = false;
-
-  const pRamp = makeRamp(def.primaryColor);
-  const sRamp = makeRamp(def.secondaryColor);
-  const aRamp = makeRamp(def.accentColor);
   const bob = frame === 0 ? 0 : -2;
 
-  // Soft outer Stand energy halo
-  const rg = ctx.createRadialGradient(48, 48, 6, 48, 48, 44);
-  rg.addColorStop(0, `${def.primaryColor}66`);
-  rg.addColorStop(0.65, `${def.accentColor}22`);
-  rg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = rg;
-  ctx.fillRect(0, 0, 96, 96);
+  // Keep Red Hot Chili Pepper untouched per user request!
+  if (standId === 'chili_pepper') {
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 96;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    const pRamp = makeRamp(def.primaryColor);
+    const aRamp = makeRamp(def.accentColor);
+    const rg = ctx.createRadialGradient(48, 48, 6, 48, 48, 44);
+    rg.addColorStop(0, `${def.primaryColor}66`);
+    rg.addColorStop(0.65, `${def.accentColor}22`);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, 96, 96);
 
-  if (standId === 'gyro_ball') {
-    // High-res spherical emerald-gold Steel Ball with Golden Ratio rings
-    px(ctx, 20, 20 + bob, 56, 56, '#09060b');
-    px(ctx, 23, 23 + bob, 50, 50, '#064e3b');
-    px(ctx, 26, 26 + bob, 44, 44, '#15803d');
-    px(ctx, 30, 28 + bob, 34, 34, '#22c55e');
-    px(ctx, 34, 30 + bob, 20, 20, '#4ade80');
-    px(ctx, 27, 45 + bob, 42, 4, '#fbbf24');
-    px(ctx, 46, 26 + bob, 4, 44, '#fde047');
-    px(ctx, 36, 33 + bob, 9, 9, '#ffffff');
-    // Spin energy arcs
-    px(ctx, frame === 0 ? 12 : 74, 36, 10, 4, '#fef08a');
-    px(ctx, frame === 0 ? 74 : 12, 56, 10, 4, '#a855f7');
-    standWorldSpriteCache.set(key, c);
-    return c;
-  }
-
-  if (standId === 'scary_monsters') {
-    // Ferocious Emerald Velociraptor Stand Spirit
-    px(ctx, 18, 22 + bob, 44, 30, '#09060b');
-    px(ctx, 40, 24 + bob, 38, 18, '#09060b');
-    px(ctx, 20, 24 + bob, 40, 26, '#15803d');
-    px(ctx, 42, 26 + bob, 34, 14, '#16a34a');
-    px(ctx, 44, 39 + bob, 28, 5, '#f8fafc');
-    px(ctx, 46, 39 + bob, 3, 4, '#09060b');
-    px(ctx, 54, 39 + bob, 3, 4, '#09060b');
-    px(ctx, 62, 39 + bob, 3, 4, '#09060b');
-    px(ctx, 34, 28 + bob, 9, 6, '#fbbf24');
-    px(ctx, 38, 29 + bob, 3, 4, '#09060b');
-    px(ctx, 24, 15 + bob, 28, 8, '#fbbf24');
-    px(ctx, 22, 50 + bob, 32, 30, '#166534');
-    px(ctx, 30, 52 + bob, 18, 24, '#bef264');
-    // Razor slashes
-    const sx = frame === 0 ? 64 : 70;
-    px(ctx, sx, 46, 22, 4, '#fef08a');
-    px(ctx, sx + 2, 56, 22, 4, '#4ade80');
-    px(ctx, sx, 66, 22, 4, '#fef08a');
-    standWorldSpriteCache.set(key, c);
-    return c;
-  }
-
-  // Humanoid Stands (The Hand, Chili Pepper, Crazy Diamond, Killer Queen, Golden Experience, King Crimson, Silver Chariot, Star Platinum)
-  // Ink silhouette + muscular torso + shoulder pauldrons
-  px(ctx, 28, 12 + bob, 36, 26, '#09060b'); // Head
-  px(ctx, 22, 38 + bob, 48, 36, '#09060b'); // Torso
-  px(ctx, 30, 14 + bob, 32, 22, pRamp.base);
-  px(ctx, 24, 40 + bob, 44, 32, pRamp.sh);
-  px(ctx, 28, 42 + bob, 36, 24, pRamp.base);
-  px(ctx, 32, 44 + bob, 14, 12, pRamp.hi);
-  px(ctx, 48, 44 + bob, 14, 12, pRamp.hi);
-  // Pauldrons
-  px(ctx, 14, 38 + bob, 14, 14, '#09060b');
-  px(ctx, 16, 40 + bob, 10, 10, aRamp.base);
-  px(ctx, 64, 38 + bob, 14, 14, '#09060b');
-  px(ctx, 66, 40 + bob, 10, 10, aRamp.base);
-  // Spectral floating lower tail
-  px(ctx, 32, 74 + bob, 28, 14, pRamp.deep);
-  px(ctx, 38, 86 + bob, 16, 6, pRamp.base);
-
-  if (standId === 'the_hand') {
-    px(ctx, 30, 14 + bob, 32, 22, '#f8fafc');
-    px(ctx, 27, 20 + bob, 6, 14, '#0284c7'); // Cheek blinders
-    px(ctx, 59, 20 + bob, 6, 14, '#0284c7');
-    px(ctx, 35, 22 + bob, 22, 6, '#0f172a');
-    px(ctx, 38, 23 + bob, 5, 4, '#fde047');
-    px(ctx, 49, 23 + bob, 5, 4, '#fde047');
-    px(ctx, 32, 40 + bob, 28, 32, '#f8fafc');
-    px(ctx, 41, 46 + bob, 10, 14, '#fbbf24'); // Gold $ chest emblem
-    // Glowing right space-erasure palm thrusting out!
-    const pxX = frame === 0 ? 64 : 70;
-    px(ctx, pxX, 34, 22, 24, '#0ea5e9');
-    px(ctx, pxX + 3, 37, 16, 18, '#bae6fd');
-    px(ctx, pxX + 9, 32, 4, 28, '#ffffff');
-  } else if (standId === 'chili_pepper') {
+    px(ctx, 28, 12 + bob, 36, 26, '#09060b');
+    px(ctx, 22, 38 + bob, 48, 36, '#09060b');
+    px(ctx, 30, 14 + bob, 32, 22, pRamp.base);
+    px(ctx, 24, 40 + bob, 44, 32, pRamp.sh);
+    px(ctx, 28, 42 + bob, 36, 24, pRamp.base);
+    px(ctx, 32, 44 + bob, 14, 12, pRamp.hi);
+    px(ctx, 48, 44 + bob, 14, 12, pRamp.hi);
+    px(ctx, 14, 38 + bob, 14, 14, '#09060b');
+    px(ctx, 16, 40 + bob, 10, 10, aRamp.base);
+    px(ctx, 64, 38 + bob, 14, 14, '#09060b');
+    px(ctx, 66, 40 + bob, 10, 10, aRamp.base);
+    px(ctx, 32, 74 + bob, 28, 14, pRamp.deep);
+    px(ctx, 38, 86 + bob, 16, 6, pRamp.base);
     px(ctx, 32, 4 + bob, 6, 12, '#facc15');
     px(ctx, 54, 4 + bob, 6, 12, '#facc15');
     px(ctx, 32, 16 + bob, 28, 20, '#fef08a');
@@ -2405,63 +2371,307 @@ export function getBakedStandWorldSprite(standId: StandId, frame: 0 | 1): HTMLCa
     px(ctx, 49, 23 + bob, 6, 4, '#09060b');
     px(ctx, 39, 24 + bob, 4, 3, '#22d3ee');
     px(ctx, 51, 24 + bob, 4, 3, '#22d3ee');
-    // Electric lightning wings & tail
     px(ctx, 8, 56, 18, 6, '#22d3ee');
     px(ctx, 68, 40 + bob * 2, 24, 5, '#38bdf8');
     px(ctx, 72, 42 + bob * 2, 18, 2, '#ffffff');
+    standWorldSpriteCache.set(key, c);
+    return c;
+  }
+
+  // Tall, Masculine, Colorful 112x156 Anime Stand Sprite Canvas
+  const c = document.createElement('canvas');
+  c.width = 112;
+  c.height = 156;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  const pRamp = makeRamp(def.primaryColor);
+  const sRamp = makeRamp(def.secondaryColor);
+  const aRamp = makeRamp(def.accentColor);
+
+  // Rich colorful Stand Aura Halo
+  const rg = ctx.createRadialGradient(56, 76, 10, 56, 76, 66);
+  rg.addColorStop(0, `${def.primaryColor}70`);
+  rg.addColorStop(0.55, `${def.secondaryColor}35`);
+  rg.addColorStop(0.82, `${def.accentColor}22`);
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, 112, 156);
+
+  // Helper to paint tall muscular humanoid body + legs + broad chest + sculpted biceps
+  const paintTallHumanoidFrame = (
+    skinMain: string,
+    skinHi: string,
+    skinSh: string,
+    armorMain: string,
+    armorAcc: string,
+    legColor: string,
+    bootColor: string,
+  ) => {
+    // Muscular V-taper torso outline + fill
+    px(ctx, 24, 35 + bob, 60, 50, '#09060b');
+    px(ctx, 26, 37 + bob, 56, 46, skinSh);
+    px(ctx, 29, 39 + bob, 50, 40, skinMain);
+    // Sculpted pecs, sternal cleft & 6-pack abs
+    px(ctx, 31, 41 + bob, 20, 14, skinHi);
+    px(ctx, 57, 41 + bob, 20, 14, skinHi);
+    px(ctx, 53, 41 + bob, 2, 34, skinSh);
+    px(ctx, 41, 57 + bob, 11, 6, armorMain);
+    px(ctx, 56, 57 + bob, 11, 6, armorMain);
+    px(ctx, 41, 65 + bob, 11, 6, armorMain);
+    px(ctx, 56, 65 + bob, 11, 6, armorMain);
+    px(ctx, 42, 72 + bob, 10, 4, skinHi);
+    px(ctx, 56, 72 + bob, 10, 4, skinHi);
+    // Broad sculpted shoulder pauldrons + bicep peak
+    px(ctx, 11, 35 + bob, 18, 21, '#09060b');
+    px(ctx, 13, 37 + bob, 14, 17, armorMain);
+    px(ctx, 15, 39 + bob, 10, 8, armorAcc);
+    px(ctx, 79, 35 + bob, 18, 21, '#09060b');
+    px(ctx, 81, 37 + bob, 14, 17, armorMain);
+    px(ctx, 83, 39 + bob, 10, 8, armorAcc);
+    // Strong forearms, wrist cuffs & waist belt
+    px(ctx, 11, 55 + bob, 13, 27, '#09060b');
+    px(ctx, 13, 57 + bob, 9, 23, skinMain);
+    px(ctx, 14, 59 + bob, 5, 11, skinHi);
+    px(ctx, 12, 73 + bob, 11, 5, armorAcc);
+    px(ctx, 84, 55 + bob, 13, 27, '#09060b');
+    px(ctx, 86, 57 + bob, 9, 23, skinMain);
+    px(ctx, 89, 59 + bob, 5, 11, skinHi);
+    px(ctx, 85, 73 + bob, 11, 5, armorAcc);
+    px(ctx, 29, 77 + bob, 50, 7, armorAcc);
+    px(ctx, 49, 77 + bob, 10, 7, armorMain);
+    // Tall athletic legs, sculpted thighs, knee guards & tall boots
+    px(ctx, 29, 84 + bob, 21, 42, '#09060b');
+    px(ctx, 31, 85 + bob, 17, 39, legColor);
+    px(ctx, 34, 87 + bob, 9, 17, skinHi);
+    px(ctx, 58, 84 + bob, 21, 42, '#09060b');
+    px(ctx, 60, 85 + bob, 17, 39, legColor);
+    px(ctx, 63, 87 + bob, 9, 17, skinHi);
+    px(ctx, 30, 102 + bob, 19, 8, armorAcc);
+    px(ctx, 59, 102 + bob, 19, 8, armorAcc);
+    px(ctx, 27, 122 + bob, 23, 25, '#09060b');
+    px(ctx, 29, 124 + bob, 19, 20, bootColor);
+    px(ctx, 30, 140 + bob, 18, 4, armorAcc);
+    px(ctx, 58, 122 + bob, 23, 25, '#09060b');
+    px(ctx, 60, 124 + bob, 19, 20, bootColor);
+    px(ctx, 60, 140 + bob, 18, 4, armorAcc);
+  };
+
+  if (standId === 'gyro_ball') {
+    // Tall Masculine BALL BREAKER (Gyro Zeppeli's True Stand!)
+    paintTallHumanoidFrame('#16a34a', '#4ade80', '#166534', '#fbbf24', '#fef08a', '#15803d', '#064e3b');
+    // Winged jester-crown anime head + twin gold ribbons
+    px(ctx, 34, 10 + bob, 40, 28, '#09060b');
+    px(ctx, 36, 12 + bob, 36, 24, '#22c55e');
+    px(ctx, 26, 2 + bob, 13, 18, '#fbbf24');
+    px(ctx, 69, 2 + bob, 13, 18, '#fbbf24');
+    px(ctx, 23, 0 + bob, 6, 8, '#fef08a');
+    px(ctx, 79, 0 + bob, 6, 8, '#fef08a');
+    px(ctx, 42, 12 + bob, 24, 8, '#fde047');
+    px(ctx, 42, 22 + bob, 8, 5, '#09060b');
+    px(ctx, 58, 22 + bob, 8, 5, '#09060b');
+    px(ctx, 44, 23 + bob, 5, 3, '#fef08a');
+    px(ctx, 60, 23 + bob, 5, 3, '#fef08a');
+    // Golden Ratio chest & shoulder Spin rings
+    px(ctx, 44, 42 + bob, 20, 20, '#fbbf24');
+    px(ctx, 47, 45 + bob, 14, 14, '#166534');
+    px(ctx, 50, 48 + bob, 8, 8, '#86efac');
+    px(ctx, 16, 40 + bob, 8, 8, '#22c55e');
+    px(ctx, 84, 40 + bob, 8, 8, '#22c55e');
+    // Giant spinning Golden Spin Steel Balls in both hands!
+    const bx = frame === 0 ? 84 : 88;
+    px(ctx, bx - 2, 46 + bob, 24, 24, '#09060b');
+    px(ctx, bx, 48 + bob, 20, 20, '#22c55e');
+    px(ctx, bx + 4, 52 + bob, 12, 12, '#86efac');
+    px(ctx, bx + 8, 48 + bob, 4, 20, '#fde047');
+    px(ctx, bx, 56 + bob, 20, 4, '#fbbf24');
+    px(ctx, 2, 50 + bob, 20, 20, '#09060b');
+    px(ctx, 4, 52 + bob, 16, 16, '#16a34a');
+    px(ctx, 8, 56 + bob, 8, 8, '#fef08a');
+  } else if (standId === 'scary_monsters') {
+    // Tall Masculine Hybrid Dinosaur Warrior (Diego Brando Scary Monsters!)
+    paintTallHumanoidFrame('#15803d', '#4ade80', '#064e3b', '#fbbf24', '#fef08a', '#166534', '#14532d');
+    // Muscular raptor tail & dorsal spikes
+    px(ctx, 2, 85 + bob, 30, 15, '#09060b');
+    px(ctx, 4, 87 + bob, 28, 11, '#16a34a');
+    px(ctx, 6, 82 + bob, 6, 6, '#fbbf24');
+    px(ctx, 16, 82 + bob, 6, 6, '#fbbf24');
+    // Bio-stripes across pecs & arms
+    px(ctx, 33, 45 + bob, 14, 3, '#fde047');
+    px(ctx, 61, 45 + bob, 14, 3, '#fde047');
+    // Fierce Velociraptor-hybrid head + jaws + golden feather crest
+    px(ctx, 32, 8 + bob, 46, 28, '#09060b');
+    px(ctx, 34, 10 + bob, 42, 24, '#16a34a');
+    px(ctx, 56, 14 + bob, 34, 16, '#22c55e');
+    px(ctx, 58, 26 + bob, 28, 5, '#f8fafc');
+    px(ctx, 62, 26 + bob, 3, 4, '#09060b');
+    px(ctx, 70, 26 + bob, 3, 4, '#09060b');
+    px(ctx, 78, 26 + bob, 3, 4, '#09060b');
+    px(ctx, 36, 2 + bob, 26, 8, '#fbbf24');
+    px(ctx, 29, 6 + bob, 10, 6, '#fef08a');
+    px(ctx, 48, 15 + bob, 9, 6, '#fef08a');
+    px(ctx, 52, 16 + bob, 3, 4, '#09060b');
+    // Razor golden-emerald claw slash trails
+    const sx = frame === 0 ? 84 : 90;
+    px(ctx, sx, 46, 24, 4, '#fef08a');
+    px(ctx, sx + 2, 57, 24, 4, '#4ade80');
+    px(ctx, sx, 68, 24, 4, '#fef08a');
+  } else if (standId === 'the_hand') {
+    // Tall Broad-Shouldered THE HAND (Snow-White, Cobalt Blue & Gold '$')
+    paintTallHumanoidFrame('#f8fafc', '#ffffff', '#cbd5e1', '#0284c7', '#fbbf24', '#f8fafc', '#0369a1');
+    px(ctx, 36, 9 + bob, 36, 29, '#09060b');
+    px(ctx, 38, 11 + bob, 32, 25, '#f8fafc');
+    px(ctx, 33, 15 + bob, 8, 18, '#0284c7'); // Cheek blinders
+    px(ctx, 67, 15 + bob, 8, 18, '#0284c7');
+    px(ctx, 39, 5 + bob, 10, 8, '#38bdf8');
+    px(ctx, 59, 5 + bob, 10, 8, '#38bdf8');
+    px(ctx, 43, 19 + bob, 22, 6, '#0f172a');
+    px(ctx, 45, 20 + bob, 6, 4, '#fde047');
+    px(ctx, 57, 20 + bob, 6, 4, '#fde047');
+    // Iconic Okuyasu circular shoulder-trim, arm piping & Gold '$' chest emblem
+    px(ctx, 14, 42 + bob, 12, 10, '#fbbf24');
+    px(ctx, 82, 42 + bob, 12, 10, '#fbbf24');
+    px(ctx, 15, 62 + bob, 7, 10, '#0284c7');
+    px(ctx, 48, 43 + bob, 12, 20, '#fbbf24');
+    px(ctx, 52, 40 + bob, 4, 26, '#fef08a');
+    // Blazing cyan Space-Erasure Right Palm!
+    const pxX = frame === 0 ? 80 : 86;
+    px(ctx, pxX - 2, 40, 30, 32, '#09060b');
+    px(ctx, pxX, 42, 26, 28, '#0284c7');
+    px(ctx, pxX + 3, 45, 20, 22, '#38bdf8');
+    px(ctx, pxX + 6, 48, 14, 16, '#e0f2fe');
+    px(ctx, pxX + 11, 36, 4, 40, '#ffffff');
   } else if (standId === 'crazy_diamond') {
-    px(ctx, 36, 7 + bob, 20, 12, '#f472b6'); // Heart helm
-    px(ctx, 42, 15 + bob, 8, 8, '#be185d');
-    px(ctx, 37, 24 + bob, 6, 4, '#38bdf8');
-    px(ctx, 49, 24 + bob, 6, 4, '#38bdf8');
-    px(ctx, 28, 40 + bob, 36, 32, '#e2e8f0');
-    px(ctx, 32, 42 + bob, 28, 26, '#ec4899');
-    px(ctx, 42, 48 + bob, 8, 8, '#fef08a');
-    px(ctx, frame === 0 ? 64 : 72, 44, 20, 14, '#f472b6');
+    // Tall Masculine CRAZY DIAMOND (Bubblegum Pink, Sky Blue Armor, Silver Pipes & Hearts!)
+    paintTallHumanoidFrame('#ec4899', '#f9a8d4', '#be185d', '#e2e8f0', '#38bdf8', '#f472b6', '#0284c7');
+    px(ctx, 36, 10 + bob, 36, 28, '#09060b');
+    px(ctx, 38, 12 + bob, 32, 24, '#f9a8d4');
+    px(ctx, 41, 3 + bob, 26, 13, '#ec4899'); // Heart helm crest
+    px(ctx, 49, 13 + bob, 10, 9, '#be185d');
+    px(ctx, 43, 21 + bob, 7, 5, '#09060b');
+    px(ctx, 58, 21 + bob, 7, 5, '#09060b');
+    px(ctx, 44, 22 + bob, 5, 3, '#38bdf8');
+    px(ctx, 59, 22 + bob, 5, 3, '#38bdf8');
+    // Iconic chest tubes + heart medallions on chest, shoulders & knees + DORA fist!
+    px(ctx, 33, 40 + bob, 4, 24, '#cbd5e1');
+    px(ctx, 71, 40 + bob, 4, 24, '#cbd5e1');
+    px(ctx, 47, 45 + bob, 14, 12, '#f43f5e');
+    px(ctx, 51, 48 + bob, 6, 5, '#fef08a');
+    px(ctx, 16, 40 + bob, 10, 10, '#ec4899');
+    px(ctx, 82, 40 + bob, 10, 10, '#ec4899');
+    px(ctx, 36, 103 + bob, 7, 6, '#ec4899');
+    px(ctx, 65, 103 + bob, 7, 6, '#ec4899');
+    const dx = frame === 0 ? 84 : 90;
+    px(ctx, dx - 2, 46, 26, 20, '#09060b');
+    px(ctx, dx, 48, 22, 16, '#f472b6');
+    px(ctx, dx + 12, 51, 8, 10, '#38bdf8');
   } else if (standId === 'killer_queen') {
-    px(ctx, 28, 6 + bob, 8, 12, '#f9a8d4'); // Cat ears
-    px(ctx, 56, 6 + bob, 8, 12, '#f9a8d4');
-    px(ctx, 32, 16 + bob, 28, 20, '#fbcfe8');
-    px(ctx, 37, 23 + bob, 6, 5, '#fbbf24');
-    px(ctx, 49, 23 + bob, 6, 5, '#fbbf24');
-    px(ctx, 39, 46 + bob, 14, 14, '#18181b'); // Skull crest
-    px(ctx, 42, 50 + bob, 3, 4, '#fde047');
-    px(ctx, 47, 50 + bob, 3, 4, '#fde047');
-    px(ctx, 70, 22 + bob, 12, 12, '#f97316'); // Bomb spark
+    // Tall Masculine KILLER QUEEN (Lavender-Pink Feline, Skull Belt & Stray Cat Bomb!)
+    paintTallHumanoidFrame('#d8b4fe', '#f5d0fe', '#a855f7', '#18181b', '#fbbf24', '#c084fc', '#18181b');
+    px(ctx, 34, 3 + bob, 10, 15, '#f472b6'); // Cat ear L
+    px(ctx, 64, 3 + bob, 10, 15, '#f472b6'); // Cat ear R
+    px(ctx, 36, 12 + bob, 36, 26, '#09060b');
+    px(ctx, 38, 14 + bob, 32, 22, '#f9a8d4');
+    px(ctx, 43, 21 + bob, 7, 6, '#09060b');
+    px(ctx, 58, 21 + bob, 7, 6, '#09060b');
+    px(ctx, 45, 22 + bob, 4, 4, '#fbbf24');
+    px(ctx, 60, 22 + bob, 4, 4, '#fbbf24');
+    // Black leather waist skirt + Skull-and-crossbones crest + Stray Cat chest window!
+    px(ctx, 29, 76 + bob, 50, 15, '#18181b');
+    px(ctx, 46, 77 + bob, 16, 10, '#fbbf24');
+    px(ctx, 49, 79 + bob, 10, 6, '#f8fafc');
+    // Chest compartment with Stray Cat peeking out!
+    px(ctx, 43, 44 + bob, 22, 20, '#18181b');
+    px(ctx, 46, 47 + bob, 16, 14, '#e0f2fe');
+    px(ctx, 49, 49 + bob, 10, 10, '#86efac');
+    px(ctx, 50, 52 + bob, 3, 3, '#09060b');
+    px(ctx, 55, 52 + bob, 3, 3, '#09060b');
+    // Spiked wristlets & blazing pink air-bomb in hand
+    px(ctx, 12, 71 + bob, 11, 5, '#fbbf24');
+    px(ctx, 84, 36 + bob, 18, 18, '#09060b');
+    px(ctx, 86, 38 + bob, 14, 14, '#f43f5e');
+    px(ctx, 89, 41 + bob, 8, 8, '#fef08a');
   } else if (standId === 'golden_experience') {
-    px(ctx, 26, 16 + bob, 8, 12, '#fef08a'); // Winged helm
-    px(ctx, 58, 16 + bob, 8, 12, '#fef08a');
-    px(ctx, 37, 23 + bob, 6, 4, '#22c55e');
-    px(ctx, 49, 23 + bob, 6, 4, '#22c55e');
-    px(ctx, 41, 46 + bob, 10, 10, '#10b981'); // Ladybug crest
-    px(ctx, 18, 46 + bob, 8, 8, '#a3e635');
-    px(ctx, 66, 46 + bob, 8, 8, '#a3e635');
+    // Tall Radiant GOLD EXPERIENCE (Brilliant Gold, Winged Helm, Emerald Ladybugs!)
+    paintTallHumanoidFrame('#f59e0b', '#fef08a', '#b45309', '#facc15', '#22c55e', '#eab308', '#ca8a04');
+    px(ctx, 36, 9 + bob, 36, 29, '#09060b');
+    px(ctx, 38, 11 + bob, 32, 25, '#facc15');
+    px(ctx, 46, 2 + bob, 16, 10, '#fef08a'); // Tall crown crest
+    px(ctx, 26, 11 + bob, 12, 18, '#fef08a'); // Winged helm L
+    px(ctx, 70, 11 + bob, 12, 18, '#fef08a'); // Winged helm R
+    px(ctx, 43, 22 + bob, 7, 4, '#16a34a');
+    px(ctx, 58, 22 + bob, 7, 4, '#16a34a');
+    // Emerald Ladybug brooches on chest, shoulders, waist & knees
+    px(ctx, 47, 45 + bob, 14, 14, '#10b981');
+    px(ctx, 50, 48 + bob, 8, 8, '#bbf7d0');
+    px(ctx, 16, 40 + bob, 10, 10, '#22c55e');
+    px(ctx, 82, 40 + bob, 10, 10, '#22c55e');
+    px(ctx, 48, 76 + bob, 12, 8, '#10b981');
+    px(ctx, 36, 103 + bob, 7, 6, '#22c55e');
+    px(ctx, 65, 103 + bob, 7, 6, '#22c55e');
+    // Life energy lotus halo behind fists
+    px(ctx, frame === 0 ? 84 : 88, 46, 20, 16, '#a3e635');
+    px(ctx, frame === 0 ? 88 : 92, 50, 12, 8, '#fef08a');
   } else if (standId === 'king_crimson') {
-    px(ctx, 39, 14 + bob, 14, 8, '#fca5a5'); // Epitaph forehead face!
-    px(ctx, 36, 24 + bob, 8, 4, '#4ade80');
-    px(ctx, 48, 24 + bob, 8, 4, '#4ade80');
-    // Ivory-crimson diamond chest grid
-    px(ctx, 30, 42 + bob, 12, 12, '#f8fafc');
-    px(ctx, 50, 42 + bob, 12, 12, '#f8fafc');
-    px(ctx, 40, 54 + bob, 12, 12, '#f8fafc');
-    px(ctx, 12, 18, 72, 3, '#f43f5e');
+    // Tall Checkered KING CRIMSON (Blood Crimson, White Lattice Grid, Epitaph Forehead Face!)
+    paintTallHumanoidFrame('#dc2626', '#f87171', '#991b1b', '#f8fafc', '#4ade80', '#b91c1c', '#7f1d1d');
+    px(ctx, 36, 7 + bob, 36, 31, '#09060b');
+    px(ctx, 38, 9 + bob, 32, 27, '#dc2626');
+    // Screaming Epitaph miniature face on forehead!
+    px(ctx, 46, 10 + bob, 16, 11, '#fca5a5');
+    px(ctx, 49, 12 + bob, 3, 3, '#09060b');
+    px(ctx, 56, 12 + bob, 3, 3, '#09060b');
+    px(ctx, 51, 17 + bob, 6, 3, '#7f1d1d');
+    // Glowing acid-green King Crimson eyes
+    px(ctx, 41, 24 + bob, 9, 5, '#09060b');
+    px(ctx, 58, 24 + bob, 9, 5, '#09060b');
+    px(ctx, 43, 25 + bob, 6, 3, '#4ade80');
+    px(ctx, 60, 25 + bob, 6, 3, '#4ade80');
+    // Iconic White-and-Crimson Diagonal Diamond Grid across chest, arms & thighs!
+    px(ctx, 33, 41 + bob, 12, 12, '#f8fafc');
+    px(ctx, 61, 41 + bob, 12, 12, '#f8fafc');
+    px(ctx, 47, 53 + bob, 14, 12, '#f8fafc');
+    px(ctx, 33, 65 + bob, 12, 10, '#f8fafc');
+    px(ctx, 61, 65 + bob, 12, 10, '#f8fafc');
+    px(ctx, 14, 59 + bob, 7, 8, '#f8fafc');
+    px(ctx, 87, 59 + bob, 7, 8, '#f8fafc');
+    px(ctx, 34, 88 + bob, 10, 10, '#f8fafc');
+    px(ctx, 64, 88 + bob, 10, 10, '#f8fafc');
+    // Crimson Time-Erase slash streak
+    px(ctx, 6, 25, 98, 4, '#f43f5e');
+    px(ctx, 12, 26, 86, 2, '#fef08a');
   } else if (standId === 'silver_chariot') {
-    px(ctx, 38, 2 + bob, 16, 18, '#ffffff');
-    px(ctx, 32, 14 + bob, 28, 22, '#e2e8f0');
-    px(ctx, 35, 22 + bob, 22, 6, '#1e293b');
-    px(ctx, 38, 23 + bob, 5, 4, '#38bdf8');
-    px(ctx, 49, 23 + bob, 5, 4, '#38bdf8');
-    // Chrome needle rapier thrust
-    const rx = frame === 0 ? 58 : 66;
-    px(ctx, rx, 46, 32, 4, '#f8fafc');
-    px(ctx, rx + 4, 47, 26, 2, '#38bdf8');
+    // Tall Gleaming Chrome SILVER CHARIOT (Tall Spire Helm, Floating Pauldrons, Shining Rapier!)
+    paintTallHumanoidFrame('#cbd5e1', '#f8fafc', '#64748b', '#e2e8f0', '#38bdf8', '#475569', '#94a3b8');
+    // Tall tapered knight spire helm + floating winged pauldrons
+    px(ctx, 43, 0 + bob, 22, 14, '#09060b');
+    px(ctx, 45, 1 + bob, 18, 12, '#f8fafc');
+    px(ctx, 49, 0 + bob, 10, 8, '#ffffff');
+    px(ctx, 8, 30 + bob, 14, 12, '#f8fafc');
+    px(ctx, 86, 30 + bob, 14, 12, '#f8fafc');
+    px(ctx, 36, 10 + bob, 36, 28, '#09060b');
+    px(ctx, 38, 12 + bob, 32, 24, '#e2e8f0');
+    px(ctx, 42, 21 + bob, 24, 6, '#0f172a');
+    px(ctx, 44, 22 + bob, 6, 4, '#38bdf8');
+    px(ctx, 58, 22 + bob, 6, 4, '#38bdf8');
+    // Ornate chest plate & long needle rapier + afterimage blade!
+    px(ctx, 38, 41 + bob, 32, 30, '#f8fafc');
+    px(ctx, 49, 44 + bob, 10, 24, '#38bdf8');
+    const rx = frame === 0 ? 74 : 82;
+    px(ctx, rx, 51, 35, 6, '#09060b');
+    px(ctx, rx + 1, 52, 33, 4, '#f8fafc');
+    px(ctx, rx + 4, 53, 27, 2, '#38bdf8');
+    px(ctx, rx + 4, 46, 24, 2, '#bae6fd');
   } else {
-    // Star Platinum fallback
-    px(ctx, 30, 18 + bob, 32, 4, '#fbbf24');
-    px(ctx, 37, 24 + bob, 6, 4, '#22d3ee');
-    px(ctx, 49, 24 + bob, 6, 4, '#22d3ee');
-    px(ctx, 24, 38 + bob, 44, 7, '#be123c');
-    px(ctx, frame === 0 ? 66 : 74, 44, 22, 14, sRamp.base);
+    // Tall Star Platinum world sprite (when rendered via Stand Summon / Guard)
+    paintTallHumanoidFrame('#7c3aed', '#a78bfa', '#5b21b6', '#d97706', '#fbbf24', '#6d28d9', '#312e81');
+    px(ctx, 34, 4 + bob, 38, 20, '#312e81');
+    px(ctx, 36, 14 + bob, 34, 24, '#7c3aed');
+    px(ctx, 36, 14 + bob, 34, 4, '#fbbf24');
+    px(ctx, 43, 22 + bob, 6, 4, '#22d3ee');
+    px(ctx, 59, 22 + bob, 6, 4, '#22d3ee');
+    px(ctx, 30, 38 + bob, 48, 7, '#be123c');
+    px(ctx, frame === 0 ? 82 : 90, 50, 24, 14, sRamp.base);
   }
 
   standWorldSpriteCache.set(key, c);
@@ -2570,60 +2780,12 @@ export function drawStandPortrait(
   ctx.imageSmoothingEnabled = false;
   ctx.scale(size / 64, size / 64);
 
-  // Obsidian royal frame & aura halo
+  // Obsidian royal frame & vibrant anime aura halo
   px(ctx, 0, 0, 64, 64, '#09060d');
   px(ctx, 2, 2, 60, 60, '#140c1f');
-  px(ctx, 4, 4, 56, 56, '#1e1230');
-  px(ctx, 6, 6, 52, 52, 'rgba(255, 255, 255, 0.04)');
+  px(ctx, 4, 4, 56, 56, `${def.primaryColor}22`);
 
-  if (standId === 'star_platinum') {
-    px(ctx, 13, 5, 38, 19, '#09060b');
-    px(ctx, 14, 6, 36, 17, '#312e81');
-    px(ctx, 18, 2, 10, 8, '#4f46e5');
-    px(ctx, 34, 4, 12, 8, '#6366f1');
-    px(ctx, 20, 18, 24, 18, '#a78bfa');
-    px(ctx, 18, 16, 28, 4, '#fbbf24');
-    px(ctx, 30, 16, 4, 4, '#e11d48');
-    px(ctx, 23, 24, 6, 4, '#09060b');
-    px(ctx, 35, 24, 6, 4, '#09060b');
-    px(ctx, 24, 24, 5, 3, '#22d3ee');
-    px(ctx, 36, 24, 5, 3, '#22d3ee');
-    px(ctx, 14, 36, 36, 22, '#6d28d9');
-    px(ctx, 12, 36, 40, 6, '#be123c');
-    px(ctx, 40, 30, 18, 16, '#09060b');
-    px(ctx, 42, 32, 14, 12, '#8b5cf6');
-    px(ctx, 50, 32, 6, 12, '#fbbf24');
-  } else if (standId === 'the_hand') {
-    px(ctx, 17, 7, 30, 28, '#09060b');
-    px(ctx, 18, 8, 28, 26, '#f8fafc');
-    px(ctx, 20, 5, 8, 8, '#38bdf8');
-    px(ctx, 36, 5, 8, 8, '#38bdf8');
-    px(ctx, 16, 18, 6, 12, '#0284c7');
-    px(ctx, 42, 18, 6, 12, '#0284c7');
-    px(ctx, 24, 20, 16, 6, '#0f172a');
-    px(ctx, 26, 22, 4, 3, '#fde047');
-    px(ctx, 34, 22, 4, 3, '#fde047');
-    px(ctx, 16, 36, 32, 22, '#0284c7');
-    px(ctx, 20, 36, 24, 22, '#f8fafc');
-    px(ctx, 28, 40, 8, 12, '#fbbf24');
-    px(ctx, 44, 24, 16, 20, '#0ea5e9');
-    px(ctx, 46, 26, 12, 16, '#bae6fd');
-    px(ctx, 50, 22, 4, 24, '#ffffff');
-  } else if (standId === 'scary_monsters') {
-    px(ctx, 12, 14, 30, 20, '#15803d');
-    px(ctx, 28, 16, 24, 12, '#16a34a');
-    px(ctx, 30, 28, 20, 6, '#e2e8f0');
-    px(ctx, 32, 28, 4, 4, '#09060b');
-    px(ctx, 40, 28, 4, 4, '#09060b');
-    px(ctx, 22, 18, 8, 6, '#fbbf24');
-    px(ctx, 26, 20, 2, 4, '#09060b');
-    px(ctx, 16, 8, 22, 6, '#fbbf24');
-    px(ctx, 12, 34, 26, 24, '#166534');
-    px(ctx, 18, 36, 16, 20, '#bef264');
-    px(ctx, 42, 36, 14, 4, '#fef08a');
-    px(ctx, 44, 44, 14, 4, '#4ade80');
-    px(ctx, 42, 52, 14, 4, '#fef08a');
-  } else if (standId === 'chili_pepper') {
+  if (standId === 'chili_pepper') {
     px(ctx, 20, 6, 6, 14, '#facc15');
     px(ctx, 38, 6, 6, 14, '#facc15');
     px(ctx, 20, 16, 24, 18, '#eab308');
@@ -2639,72 +2801,10 @@ export function drawStandPortrait(
     px(ctx, 48, 28, 10, 4, '#22d3ee');
     px(ctx, 44, 32, 8, 8, '#ffffff');
     px(ctx, 50, 40, 8, 4, '#38bdf8');
-  } else if (standId === 'gyro_ball') {
-    px(ctx, 10, 10, 44, 44, '#09060b');
-    px(ctx, 12, 12, 40, 40, '#064e3b');
-    px(ctx, 16, 16, 32, 32, '#15803d');
-    px(ctx, 20, 20, 24, 24, '#22c55e');
-    px(ctx, 24, 24, 16, 16, '#4ade80');
-    px(ctx, 22, 18, 20, 4, '#fef08a');
-    px(ctx, 22, 42, 20, 4, '#fbbf24');
-    px(ctx, 18, 24, 4, 16, '#fef08a');
-    px(ctx, 42, 24, 4, 16, '#fbbf24');
-    px(ctx, 28, 26, 8, 8, '#ffffff');
-    px(ctx, 8, 28, 8, 8, '#a855f7');
-    px(ctx, 48, 28, 8, 8, '#fde047');
-  } else if (standId === 'crazy_diamond') {
-    px(ctx, 24, 6, 16, 10, '#f472b6');
-    px(ctx, 20, 16, 24, 18, '#f9a8d4');
-    px(ctx, 28, 14, 8, 8, '#be185d');
-    px(ctx, 24, 24, 6, 4, '#38bdf8');
-    px(ctx, 34, 24, 6, 4, '#38bdf8');
-    px(ctx, 16, 34, 32, 24, '#e2e8f0');
-    px(ctx, 20, 36, 24, 20, '#ec4899');
-    px(ctx, 28, 42, 8, 8, '#fef08a');
-    px(ctx, 44, 32, 14, 12, '#f472b6');
-  } else if (standId === 'killer_queen') {
-    px(ctx, 16, 6, 8, 12, '#f9a8d4');
-    px(ctx, 40, 6, 8, 12, '#f9a8d4');
-    px(ctx, 18, 14, 28, 20, '#fbcfe8');
-    px(ctx, 22, 20, 6, 6, '#fbbf24');
-    px(ctx, 36, 20, 6, 6, '#fbbf24');
-    px(ctx, 18, 34, 28, 24, '#f472b6');
-    px(ctx, 26, 38, 12, 12, '#18181b');
-    px(ctx, 28, 42, 2, 4, '#fde047');
-    px(ctx, 34, 42, 2, 4, '#fde047');
-    px(ctx, 48, 16, 10, 10, '#f97316');
-  } else if (standId === 'golden_experience') {
-    px(ctx, 18, 8, 28, 26, '#eab308');
-    px(ctx, 16, 12, 8, 10, '#fef08a');
-    px(ctx, 40, 12, 8, 10, '#fef08a');
-    px(ctx, 24, 22, 6, 4, '#22c55e');
-    px(ctx, 34, 22, 6, 4, '#22c55e');
-    px(ctx, 16, 34, 32, 24, '#ca8a04');
-    px(ctx, 20, 36, 24, 20, '#facc15');
-    px(ctx, 28, 40, 8, 8, '#10b981');
-    px(ctx, 10, 42, 8, 8, '#a3e635');
-    px(ctx, 46, 42, 8, 8, '#a3e635');
-  } else if (standId === 'king_crimson') {
-    px(ctx, 18, 10, 28, 24, '#dc2626');
-    px(ctx, 26, 12, 12, 8, '#fca5a5');
-    px(ctx, 22, 22, 8, 4, '#4ade80');
-    px(ctx, 34, 22, 8, 4, '#4ade80');
-    px(ctx, 16, 34, 32, 24, '#b91c1c');
-    px(ctx, 20, 36, 10, 10, '#f8fafc');
-    px(ctx, 34, 36, 10, 10, '#f8fafc');
-    px(ctx, 26, 46, 12, 10, '#f8fafc');
-    px(ctx, 8, 12, 48, 4, '#f43f5e');
   } else {
-    px(ctx, 24, 4, 16, 28, '#e2e8f0');
-    px(ctx, 28, 2, 8, 10, '#ffffff');
-    px(ctx, 20, 20, 24, 12, '#94a3b8');
-    px(ctx, 24, 24, 6, 4, '#38bdf8');
-    px(ctx, 34, 24, 6, 4, '#38bdf8');
-    px(ctx, 16, 34, 32, 24, '#64748b');
-    px(ctx, 20, 36, 24, 20, '#cbd5e1');
-    for (let i = 0; i < 24; i++) {
-      px(ctx, 38 + i * 0.7, 40 - i, 4, 4, '#f8fafc');
-    }
+    // Draw the tall 112x156 anime Stand portrait zoomed cleanly onto upper head & broad heroic shoulders!
+    const worldSprite = getBakedStandWorldSprite(standId, 0);
+    ctx.drawImage(worldSprite, 8, 0, 96, 94, 4, 4, 56, 54);
   }
 
   px(ctx, 4, 58, 56, 4, def.accentColor);
@@ -2841,6 +2941,178 @@ export function drawSideQuestNpcPortrait(
   px(ctx, 2, 59, 60, 3, twistRevealed ? '#f43f5e' : '#fbbf24');
   ctx.restore();
 }
+
+const gunIconCache = new Map<GunId, HTMLCanvasElement>();
+const gunWorldSpriteCache = new Map<GunId, HTMLCanvasElement>();
+
+function paintPg3dGunBody(ctx: CanvasRenderingContext2D, gunId: GunId): void {
+  const gun = GUNS[gunId];
+  const p = gun.primaryColor;
+  const s = gun.secondaryColor;
+  const a = gun.accentColor;
+
+  if (gunId === 'pixel_peacemaker') {
+    // Sleek futuristic Prototype neon-magenta sidearm
+    px(ctx, 6, 18, 22, 9, '#09060b');
+    px(ctx, 7, 19, 20, 7, '#1e1b4b');
+    px(ctx, 9, 20, 17, 4, p);
+    px(ctx, 13, 21, 9, 2, a);
+    px(ctx, 25, 20, 5, 5, s);
+    px(ctx, 27, 21, 3, 3, a);
+    // Grip + energy clip
+    px(ctx, 7, 25, 7, 9, '#09060b');
+    px(ctx, 8, 26, 5, 7, '#312e81');
+    px(ctx, 9, 27, 3, 5, s);
+    px(ctx, 13, 16, 7, 3, s);
+  } else if (gunId === 'neon_spark_blaster') {
+    // PG3D Laser Bouncer twin-rail neon blaster
+    px(ctx, 4, 16, 25, 11, '#09060b');
+    px(ctx, 5, 17, 23, 9, '#0f172a');
+    px(ctx, 7, 17, 20, 3, p);
+    px(ctx, 7, 22, 20, 3, s);
+    px(ctx, 24, 19, 6, 4, a);
+    px(ctx, 8, 26, 7, 8, '#09060b');
+    px(ctx, 9, 27, 5, 6, p);
+    px(ctx, 14, 14, 7, 3, a);
+  } else if (gunId === 'solar_flare_carbine') {
+    // PG3D Solar Power gold-orange photon carbine
+    px(ctx, 3, 15, 26, 12, '#09060b');
+    px(ctx, 4, 16, 24, 10, '#451a03');
+    px(ctx, 6, 17, 18, 4, p);
+    px(ctx, 8, 21, 16, 4, s);
+    px(ctx, 13, 18, 5, 5, a);
+    px(ctx, 25, 17, 6, 7, s);
+    px(ctx, 28, 19, 3, 3, '#ffffff');
+    px(ctx, 7, 26, 6, 8, '#78350f');
+    px(ctx, 16, 26, 4, 6, p);
+  } else if (gunId === 'crystal_prism_shotgun') {
+    // Chunky crystal-studded rainbow dispenser scattergun
+    px(ctx, 3, 14, 27, 13, '#09060b');
+    px(ctx, 4, 15, 25, 11, '#1e1b4b');
+    px(ctx, 7, 16, 18, 4, p);
+    px(ctx, 7, 21, 18, 4, s);
+    // Chunky prism spikes on top
+    px(ctx, 10, 11, 4, 4, s);
+    px(ctx, 16, 10, 4, 5, p);
+    px(ctx, 22, 12, 3, 3, a);
+    px(ctx, 26, 16, 5, 9, a);
+    px(ctx, 6, 26, 7, 8, '#312e81');
+  } else if (gunId === 'cyber_pulse_smg') {
+    // Compact purple-emerald SMG with holo sight & drum cell
+    px(ctx, 5, 15, 24, 11, '#09060b');
+    px(ctx, 6, 16, 22, 9, '#1e1b4b');
+    px(ctx, 8, 17, 16, 4, p);
+    px(ctx, 11, 21, 14, 3, s);
+    px(ctx, 12, 12, 6, 4, s); // Holo sight
+    px(ctx, 14, 13, 2, 2, a);
+    px(ctx, 16, 25, 6, 9, p); // Energy mag
+    px(ctx, 8, 25, 5, 8, '#334155');
+    px(ctx, 26, 18, 4, 4, a);
+  } else if (gunId === 'cryo_frost_ray') {
+    // Sub-zero sapphire cryo freeze cannon with icy tank
+    px(ctx, 3, 14, 27, 13, '#09060b');
+    px(ctx, 4, 15, 25, 11, '#0c4a6e');
+    px(ctx, 6, 16, 14, 8, s);
+    px(ctx, 8, 17, 10, 6, a); // Glowing frost core cylinder
+    px(ctx, 19, 17, 9, 7, p);
+    px(ctx, 27, 15, 4, 11, a); // Flared cryo nozzle
+    px(ctx, 7, 26, 6, 8, '#0284c7');
+  } else if (gunId === 'gravity_singularity') {
+    // Void-indigo dark matter vortex launcher with glowing crimson core orb
+    px(ctx, 3, 13, 27, 14, '#09060b');
+    px(ctx, 4, 14, 25, 12, '#1e1b4b');
+    px(ctx, 6, 15, 19, 10, p);
+    px(ctx, 13, 16, 7, 7, '#09060b');
+    px(ctx, 14, 17, 5, 5, s);
+    px(ctx, 16, 19, 2, 2, a);
+    px(ctx, 25, 13, 5, 4, s); // Top claw prong
+    px(ctx, 25, 23, 5, 4, s); // Bottom claw prong
+    px(ctx, 7, 26, 6, 8, '#312e81');
+  } else if (gunId === 'dragon_plasma_gatling') {
+    // Multi-barrel crimson & gold Dragon-Core rotary cannon
+    px(ctx, 2, 13, 28, 15, '#09060b');
+    px(ctx, 3, 14, 17, 12, p);
+    px(ctx, 5, 16, 12, 5, s); // Gold dragon crest
+    px(ctx, 19, 14, 11, 3, s); // Barrel 1
+    px(ctx, 19, 18, 12, 3, a); // Barrel 2
+    px(ctx, 19, 22, 11, 3, s); // Barrel 3
+    px(ctx, 7, 27, 8, 7, '#7f1d1d');
+    px(ctx, 16, 26, 5, 6, '#fbbf24');
+  } else if (gunId === 'starlight_railgun') {
+    // Sleek long astral gold-cyan Anti-Champion railgun
+    px(ctx, 1, 15, 30, 10, '#09060b');
+    px(ctx, 2, 16, 28, 8, '#172554');
+    px(ctx, 4, 17, 24, 3, p);
+    px(ctx, 11, 19, 18, 3, s);
+    px(ctx, 9, 11, 10, 4, s); // Long precision scope
+    px(ctx, 12, 12, 4, 2, a);
+    px(ctx, 27, 17, 4, 5, a);
+    px(ctx, 5, 24, 6, 9, p);
+  } else {
+    // quantum_ultimatum: Heavy blocky prismatic violet-gold-cyan Ultimatum cannon
+    px(ctx, 2, 12, 29, 16, '#09060b');
+    px(ctx, 3, 13, 27, 14, '#2e1065');
+    px(ctx, 5, 14, 22, 5, p);
+    px(ctx, 5, 20, 22, 5, s);
+    px(ctx, 11, 16, 8, 7, a);
+    px(ctx, 26, 13, 5, 13, a);
+    px(ctx, 28, 15, 3, 9, '#ffffff');
+    px(ctx, 6, 27, 7, 7, p);
+    px(ctx, 16, 27, 6, 6, s);
+  }
+}
+
+export function getBakedGunIcon(gunId: GunId): HTMLCanvasElement {
+  const existing = gunIconCache.get(gunId);
+  if (existing) return existing;
+  const gun = GUNS[gunId];
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+
+  // Dark cyber-vault backing with vibrant radial glow matching gun palette
+  px(ctx, 0, 0, 64, 64, '#09060f');
+  px(ctx, 2, 2, 60, 60, '#130c22');
+  const rad = ctx.createRadialGradient(32, 32, 4, 32, 32, 28);
+  rad.addColorStop(0, `${gun.primaryColor}48`);
+  rad.addColorStop(0.65, `${gun.secondaryColor}22`);
+  rad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rad;
+  ctx.fillRect(2, 2, 60, 60);
+
+  // Diagonal PG3D burst sparkles
+  px(ctx, 10, 12, 3, 3, gun.accentColor);
+  px(ctx, 50, 14, 3, 3, gun.secondaryColor);
+  px(ctx, 48, 48, 3, 3, gun.primaryColor);
+
+  ctx.save();
+  ctx.scale(2, 2);
+  ctx.translate(0, -3);
+  paintPg3dGunBody(ctx, gunId);
+  ctx.restore();
+
+  px(ctx, 4, 57, 56, 4, gun.primaryColor);
+  px(ctx, 4, 57, 28, 2, gun.secondaryColor);
+
+  gunIconCache.set(gunId, c);
+  return c;
+}
+
+export function getBakedGunWorldSprite(gunId: GunId): HTMLCanvasElement {
+  const existing = gunWorldSpriteCache.get(gunId);
+  if (existing) return existing;
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 36;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  paintPg3dGunBody(ctx, gunId);
+  gunWorldSpriteCache.set(gunId, c);
+  return c;
+}
+
 
 
 

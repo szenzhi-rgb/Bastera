@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BossBattleOverlay } from './components/BossBattleOverlay';
 import { CaravanRiderModal } from './components/CaravanRiderModal';
-import { CastleIntroCutsceneModal } from './components/CastleIntroCutsceneModal';
 import { CheckpointMapModal } from './components/CheckpointMapModal';
 import { DuelingArenaModal } from './components/DuelingArenaModal';
 import { ElfCutsceneModal } from './components/ElfCutsceneModal';
@@ -80,6 +79,18 @@ const INITIAL_HUD: HudSnapshot = {
   whiteAuraCooldown: 0,
   standGuardSeconds: 0,
   standGuardCooldown: 0,
+  weaponComboCooldown: 0,
+  weaponComboActive: false,
+  weaponMode: 'sword',
+  equippedGun: null,
+  unlockedGuns: [],
+  magicStones: 0,
+  gunComboCooldown: 0,
+  gunComboActive: false,
+  gunDashRayCooldown: 0,
+  gunSpeedBoostSeconds: 0,
+  gunsAllowedInRealm: false,
+  auraSkillBonus: 0,
   bossCooldownSeconds: 0,
   bossFoughtStreak: 0,
   idleSecondsToIsekai: ISEKAI_IDLE_TRANSPORT_SECONDS,
@@ -185,8 +196,6 @@ export default function App() {
   const [showStandShrineModal, setShowStandShrineModal] = useState(false);
   const [showSideQuestModal, setShowSideQuestModal] = useState(false);
   const [showRaiderGuildModal, setShowRaiderGuildModal] = useState(false);
-  const [showCastleCutscene, setShowCastleCutscene] = useState(false);
-  const [pendingCastlePlayerName, setPendingCastlePlayerName] = useState<string | undefined>(undefined);
   const [showTutorial, setShowTutorial] = useState(false);
   const [activeSideQuestDialogueId, setActiveSideQuestDialogueId] = useState<SideQuestId | null>(null);
   const [saves, setSaves] = useState<BasteraSaveSummary[]>(() => listLocalSaves());
@@ -347,24 +356,14 @@ export default function App() {
     };
   }, [closeAllModals]);
 
-  const handleLaunchCastleAfterCutscene = useCallback(
+  const handleStartGame = useCallback(
     (name?: string) => {
+      if (isMobileDevice) tryLockMobileLandscape();
       const eng = engineRef.current;
       if (!eng) return;
       if (name) eng.setPlayerName(name);
       closeAllModals();
-      setShowCastleCutscene(false);
       eng.startNewGame();
-    },
-    [closeAllModals],
-  );
-
-  const handleStartGame = useCallback(
-    (name?: string) => {
-      if (isMobileDevice) tryLockMobileLandscape();
-      closeAllModals();
-      setPendingCastlePlayerName(name);
-      setShowCastleCutscene(true);
     },
     [closeAllModals, isMobileDevice, tryLockMobileLandscape],
   );
@@ -376,7 +375,6 @@ export default function App() {
       if (!eng) return;
       if (name) eng.setPlayerName(name);
       closeAllModals();
-      setShowCastleCutscene(false);
       eng.startIsekaiGame(name);
     },
     [closeAllModals, isMobileDevice, tryLockMobileLandscape],
@@ -601,7 +599,6 @@ export default function App() {
     showStandShrineModal,
     showSideQuestModal,
     showRaiderGuildModal,
-    showCastleCutscene,
     showTutorial,
     isMobileDevice,
     tryLockMobileLandscape,
@@ -626,7 +623,6 @@ export default function App() {
         showStandShrineModal ||
         showSideQuestModal ||
         showRaiderGuildModal ||
-        showCastleCutscene ||
         showTutorial ||
         Boolean(hud.elfCutscene) ||
         Boolean(hud.dungeonChoicePending),
@@ -647,7 +643,6 @@ export default function App() {
     showStandShrineModal,
     showSideQuestModal,
     showRaiderGuildModal,
-    showCastleCutscene,
     showTutorial,
     hud.elfCutscene,
     hud.dungeonChoicePending,
@@ -686,7 +681,7 @@ export default function App() {
       </div>
 
       {/* Title Screen */}
-      {hud.status === 'title' && !showCastleCutscene && (
+      {hud.status === 'title' && (
         <TitleScreen
           onlineCount={hud.onlineCount}
           savedCount={saves.length}
@@ -707,14 +702,6 @@ export default function App() {
           }}
           rotatedMobile={rotatedPerspective}
           isMobileLocked={isMobileDevice}
-        />
-      )}
-
-      {/* Enter Castle 3-Slide Story Cutscene */}
-      {showCastleCutscene && (
-        <CastleIntroCutsceneModal
-          playerName={pendingCastlePlayerName ?? 'BasteraKnight'}
-          onComplete={() => handleLaunchCastleAfterCutscene(pendingCastlePlayerName)}
         />
       )}
 
@@ -832,6 +819,7 @@ export default function App() {
           onStartElfBanquet={() => engineRef.current?.startElfDinnerPartyCutscene()}
           onDash={() => engineRef.current?.performDash()}
           onCycleWeapon={handleCycleWeapon}
+          onSwitchWeaponMode={() => engineRef.current?.switchWeaponMode()}
           onAdvanceDialogue={() => engineRef.current?.advanceDialogue()}
           onVirtualKey={(action, pressed) => engineRef.current?.triggerVirtualKey(action, pressed)}
         />
@@ -1023,7 +1011,7 @@ export default function App() {
         />
       )}
 
-      {/* Dungeon Raider Guild Dispatch (108 Multi-Floor Dungeons & 8 Raider Ranks) */}
+      {/* Dungeon Raider Guild Dispatch (108 Multi-Floor Dungeons, 8 Raider Ranks & PG3D Gun Armory) */}
       {showRaiderGuildModal && hud.status === 'playing' && (
         <RaiderGuildModal
           hud={hud}
@@ -1034,6 +1022,14 @@ export default function App() {
               message: 'Raider Guild unavailable.',
             }
           }
+          onBuyOrEquipGun={(gunId) =>
+            engineRef.current?.buyOrEquipGunById(gunId) ?? {
+              ok: false,
+              purchased: false,
+              message: 'Gun Armory unavailable.',
+            }
+          }
+          onSwitchWeaponMode={(mode) => engineRef.current?.switchWeaponMode(mode)}
         />
       )}
 

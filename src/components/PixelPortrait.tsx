@@ -7,11 +7,12 @@ import {
   drawSideQuestNpcPortrait,
   drawStandPortrait,
   drawWarriorPortrait,
+  getBakedGunIcon,
   getBakedItemIcon,
   getBakedSkillIcon,
   getBakedWeaponIcon,
 } from '../game/pixelArtAtlas';
-import type { MegaBossArchetype, SkillId, StandId, WarriorCustomization, WeaponId } from '../game/types';
+import type { GunId, MegaBossArchetype, SkillId, StandId, WarriorCustomization, WeaponId } from '../game/types';
 
 interface BossPortraitProps {
   bossIndex: number;
@@ -155,6 +156,33 @@ export const PixelWeaponIcon: React.FC<{
       style={{ width: size, height: size }}
       className={`pixel-canvas shrink-0 border border-amber-500/60 bg-[#120a0e] ${className}`}
       aria-label={`${weaponId} weapon icon`}
+    />
+  );
+};
+
+export const PixelGunIcon: React.FC<{
+  gunId: GunId;
+  size?: number;
+  className?: string;
+}> = ({ gunId, size = 44, className = '' }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.drawImage(getBakedGunIcon(gunId), 0, 0, 64, 64);
+  }, [gunId]);
+  return (
+    <canvas
+      ref={ref}
+      width={64}
+      height={64}
+      style={{ width: size, height: size }}
+      className={`pixel-canvas shrink-0 border border-cyan-400/70 bg-[#09060f] ${className}`}
+      aria-label={`${gunId} gun icon`}
     />
   );
 };

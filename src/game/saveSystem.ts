@@ -1,4 +1,4 @@
-import { SKILLS, STANDS, WEAPONS } from './data';
+import { GUNS, SKILLS, STANDS, WEAPONS } from './data';
 import { SIDE_QUESTS, createInitialSideQuestProgress } from './isekai';
 import {
   DEFAULT_WARRIOR_CUSTOMIZATION,
@@ -11,6 +11,7 @@ import type {
   ElfKingdomStage,
   EnemyArchetype,
   GuildRank,
+  GunId,
   InventoryItem,
   PlayerState,
   RaiderRankId,
@@ -129,6 +130,16 @@ export function createSavePayload(params: {
       whiteAuraCooldown: 0,
       standGuardTimer: 0,
       standGuardCooldown: 0,
+      weaponMode: params.player.weaponMode ?? 'sword',
+      equippedGun: params.player.equippedGun ?? null,
+      unlockedGuns: [...(params.player.unlockedGuns ?? [])],
+      magicStones: params.player.magicStones ?? 0,
+      gunFireCooldown: 0,
+      gunComboCooldown: 0,
+      gunComboActiveTimer: 0,
+      gunDashRayCooldown: 0,
+      gunSpeedBoostTimer: 0,
+      auraSkillBonus: params.player.auraSkillBonus ?? 0,
     },
     inventory: params.inventory.map((it) => ({ ...it })),
     defeatedBosses: Array.from(params.defeatedBosses).sort((a, b) => a - b),
@@ -266,6 +277,21 @@ export function normalizeLoadedSave(raw: unknown): BasteraSaveData | null {
     whiteAuraCooldown: 0,
     standGuardTimer: 0,
     standGuardCooldown: 0,
+    weaponMode: rp.weaponMode === 'gun' ? 'gun' : 'sword',
+    equippedGun:
+      typeof rp.equippedGun === 'string' && rp.equippedGun in GUNS
+        ? (rp.equippedGun as GunId)
+        : null,
+    unlockedGuns: Array.isArray(rp.unlockedGuns)
+      ? (rp.unlockedGuns.filter((g): g is GunId => typeof g === 'string' && g in GUNS) as GunId[])
+      : [],
+    magicStones: Number.isFinite(rp.magicStones) ? Math.max(0, Math.floor(Number(rp.magicStones))) : 0,
+    gunFireCooldown: 0,
+    gunComboCooldown: 0,
+    gunComboActiveTimer: 0,
+    gunDashRayCooldown: 0,
+    gunSpeedBoostTimer: 0,
+    auraSkillBonus: Number.isFinite(rp.auraSkillBonus) ? Math.max(0, Number(rp.auraSkillBonus)) : 0,
   };
   mergedPlayer.hp = Math.min(mergedPlayer.hp, mergedPlayer.maxHp);
 

@@ -6061,6 +6061,8 @@ export const ARENA_CHALLENGERS: ArenaChallengerDef[] = [
   },
 ];
 
+export const JJK_DAMAGE_MULTIPLIER = 2;
+
 export function createArenaDuelInit(
   challengerId: ArenaChallengerId,
   player?: PlayerState,
@@ -6069,8 +6071,8 @@ export function createArenaDuelInit(
   const baseHp = player ? Math.max(115, Math.round(player.maxHp)) : def.maxHp;
   const matchedHp = baseHp * 3; // 3x Colosseum match HP for opponent & player!
   const matchedAtk = player
-    ? Math.max(14, Math.round(calculateAttackDamage(player, 1, false)))
-    : def.attackDamage;
+    ? Math.max(14, Math.round(calculateAttackDamage(player, 1, false) * JJK_DAMAGE_MULTIPLIER))
+    : Math.round(def.attackDamage * JJK_DAMAGE_MULTIPLIER);
   const hotSpringMult = player && (player.hotSpringTimer ?? 0) > 0 ? 1.1 : 1;
   const matchedSpeed = player
     ? Math.round((MOVE_SPEED + player.stats.speed * 6) * hotSpringMult)

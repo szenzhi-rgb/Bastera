@@ -1,8 +1,9 @@
 import React from 'react';
-import { SKILLS, STANDS, STAND_SKILL_TAGS, TOTAL_BOSSES, WEAPONS } from '../game/data';
+import { GUNS, SKILLS, STANDS, STAND_SKILL_TAGS, TOTAL_BOSSES, WEAPONS } from '../game/data';
 import type { HudSnapshot, OrbId, SkillId, StatKey } from '../game/types';
 import {
   PixelBossPortrait,
+  PixelGunIcon,
   PixelItemIcon,
   PixelWarriorPortrait,
   PixelWeaponIcon,
@@ -38,6 +39,7 @@ interface GameHudProps {
   onStartElfBanquet: () => void;
   onDash: () => void;
   onCycleWeapon: () => void;
+  onSwitchWeaponMode: () => void;
   onAdvanceDialogue: () => void;
   onVirtualKey: (
     action: 'left' | 'right' | 'jump' | 'dash' | 'attack' | 'interact' | 'skill0' | 'skill1' | 'skill2',
@@ -89,12 +91,15 @@ export const GameHud: React.FC<GameHudProps> = ({
   onStartElfBanquet,
   onDash,
   onCycleWeapon,
+  onSwitchWeaponMode,
   onAdvanceDialogue,
   onVirtualKey,
 }) => {
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
   const stamPct = Math.max(0, Math.min(100, (hud.stamina / Math.max(1, hud.maxStamina)) * 100));
   const weapon = WEAPONS[hud.equippedWeapon];
+  const equippedGunDef = hud.equippedGun ? GUNS[hud.equippedGun] : null;
+  const usingGun = hud.weaponMode === 'gun' && Boolean(equippedGunDef) && hud.gunsAllowedInRealm;
 
   const currentLine = hud.dialogue
     ? (hud.dialogue.lines[hud.dialogue.lineIndex] || '').slice(0, hud.dialogue.charIndex)
@@ -125,6 +130,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="flex items-center justify-between gap-1.5 text-[9px] sm:text-[11px] font-pixel-mono text-amber-200 mb-0.5 tabular-nums">
               <span>HP {hud.hp}/{hud.maxHp}</span>
               <span className="flex items-center gap-1.5">
+                <span className="text-cyan-300" data-testid="hud-magic-stones" title="Magic Stones (Raid Drops)">◆{hud.magicStones}</span>
                 <span className="text-yellow-300" data-testid="hud-star-stones">★{hud.starStones}</span>
                 <span className="text-amber-400">{hud.gold}G</span>
               </span>
@@ -209,8 +215,17 @@ export const GameHud: React.FC<GameHudProps> = ({
                 data-testid="white-aura-hud"
                 className="mt-1 px-1.5 py-0.5 bg-[#262933] border border-white font-pixel-mono text-[9px] font-bold text-white flex items-center justify-between shadow-[0_0_10px_rgba(255,255,255,0.4)]"
               >
-                <span>WHITE AURA · INVINCIBLE +30% SPD</span>
+                <span>WHITE AURA · +{hud.auraSkillBonus.toFixed(1)}s SKL</span>
                 <span className="text-cyan-100 tabular-nums">{hud.whiteAuraSeconds.toFixed(1)}s</span>
+              </div>
+            )}
+            {hud.gunSpeedBoostSeconds > 0 && (
+              <div
+                data-testid="gun-speed-boost-hud"
+                className="mt-1 px-1.5 py-0.5 bg-[#082433] border border-cyan-300 font-pixel-mono text-[9px] font-bold text-cyan-100 flex items-center justify-between shadow-[0_0_10px_rgba(34,211,238,0.45)]"
+              >
+                <span>ENERGY RAY · +40% SPD</span>
+                <span className="text-yellow-200 tabular-nums">{hud.gunSpeedBoostSeconds.toFixed(1)}s</span>
               </div>
             )}
             {hud.standGuardSeconds > 0 && (
@@ -408,7 +423,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                     ELF HERALD [F]
                   </button>
                 )}
-                {hud.realm === 'elf_kingdom' && hud.elfKingdomStage === 'arrived' && (
+                {hud.realm === 'elf_kingdom' && hud.elfKingdomStage === 'banquet_ready' && (
                   <button
                     type="button"
                     tabIndex={-1}
@@ -1037,14 +1052,14 @@ export const GameHud: React.FC<GameHudProps> = ({
                 </span>
                 {hud.elfKingdomHud.stage === 'ambush_active' && (
                   <span className="text-rose-300 font-bold shrink-0 tabular-nums">
-                    Foes: {hud.elfKingdomHud.enemiesAlive}
+                    Foes: {hud.elfKingdomHud.enemiesRemaining}
                   </span>
                 )}
               </div>
-              {hud.elfKingdomHud.bossHp !== null && hud.elfKingdomHud.bossMaxHp !== null && (
+              {hud.elfKingdomHud.bossName && hud.elfKingdomHud.bossMaxHp > 0 && (
                 <div className="mt-1">
                   <div className="flex justify-between text-[8px] font-pixel-mono text-rose-200 tabular-nums">
-                    <span className="truncate">{hud.elfKingdomHud.bossName ?? 'Feast-Devourer'}</span>
+                    <span className="truncate">{hud.elfKingdomHud.bossName}</span>
                     <span>{hud.elfKingdomHud.bossHp}/{hud.elfKingdomHud.bossMaxHp}</span>
                   </div>
                   <div className="w-full h-1.5 bg-[#290b15] border border-rose-400/60 mt-0.5">
@@ -1055,10 +1070,10 @@ export const GameHud: React.FC<GameHudProps> = ({
                   </div>
                 </div>
               )}
-              {hud.elfKingdomHud.swordsmanHp !== null && hud.elfKingdomHud.swordsmanMaxHp !== null && (
+              {hud.elfKingdomHud.allySwordsman && (
                 <div className="mt-1 text-[8px] font-pixel-mono text-emerald-200 flex items-center justify-between tabular-nums">
-                  <span>⚔ Sword Saint Kaelen (Ally)</span>
-                  <span className="text-yellow-300">{hud.elfKingdomHud.swordsmanHp}/{hud.elfKingdomHud.swordsmanMaxHp}</span>
+                  <span>⚔ {hud.elfKingdomHud.allySwordsman.name} (Ally)</span>
+                  <span className="text-yellow-300">{hud.elfKingdomHud.allySwordsman.hp}/{hud.elfKingdomHud.allySwordsman.maxHp}</span>
                 </div>
               )}
             </div>
@@ -1072,15 +1087,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             >
               <div className="flex items-center justify-between gap-2 text-[9px] sm:text-[10px] font-pixel-mono tabular-nums">
                 <span className="text-amber-300 font-bold truncate">
-                  {hud.activeRaiderDungeon.code} · F{hud.activeRaiderDungeon.currentFloor}/{hud.activeRaiderDungeon.totalFloors}
+                  {hud.activeRaiderDungeon.code} · F{hud.activeRaiderDungeon.floor}/{hud.activeRaiderDungeon.totalFloors}
                 </span>
                 <span className="text-purple-200 shrink-0">
                   {hud.activeRaiderDungeon.designLabel}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 text-[8.5px] font-pixel-mono text-amber-100 mt-0.5 tabular-nums">
-                <span>Foes left: {hud.activeRaiderDungeon.enemiesAlive}</span>
-                {hud.activeRaiderDungeon.stairsUnlocked && hud.activeRaiderDungeon.currentFloor < hud.activeRaiderDungeon.totalFloors && (
+                <span>Foes left: {hud.activeRaiderDungeon.enemiesRemaining}</span>
+                {hud.activeRaiderDungeon.stairsUnlocked && hud.activeRaiderDungeon.floor < hud.activeRaiderDungeon.totalFloors && (
                   <button
                     type="button"
                     tabIndex={-1}
@@ -1095,21 +1110,21 @@ export const GameHud: React.FC<GameHudProps> = ({
                   </button>
                 )}
               </div>
-              {hud.activeRaiderDungeon.bossActive && hud.activeRaiderDungeon.bossHp !== null && hud.activeRaiderDungeon.bossMaxHp !== null && (
+              {hud.activeRaiderDungeon.boss && (
                 <div className="mt-1 space-y-1">
                   <div className="flex justify-between text-[8.5px] font-pixel-mono text-rose-200 font-bold tabular-nums">
-                    <span className="truncate">☠ {hud.activeRaiderDungeon.bossName}</span>
-                    <span>{hud.activeRaiderDungeon.bossHp}/{hud.activeRaiderDungeon.bossMaxHp}</span>
+                    <span className="truncate">☠ {hud.activeRaiderDungeon.boss.name}</span>
+                    <span>{hud.activeRaiderDungeon.boss.hp}/{hud.activeRaiderDungeon.boss.maxHp}</span>
                   </div>
                   <div className="w-full h-2 bg-[#2b0915] border border-rose-400/70">
                     <div
                       className="h-full bg-rose-500 transition-[width] duration-150"
-                      style={{ width: `${Math.max(0, (hud.activeRaiderDungeon.bossHp / Math.max(1, hud.activeRaiderDungeon.bossMaxHp)) * 100)}%` }}
+                      style={{ width: `${Math.max(0, (hud.activeRaiderDungeon.boss.hp / Math.max(1, hud.activeRaiderDungeon.boss.maxHp)) * 100)}%` }}
                     />
                   </div>
-                  {hud.activeRaiderDungeon.bossBanner && (
+                  {hud.activeRaiderDungeon.boss.activeSkillBanner && (
                     <div className="px-1.5 py-0.5 bg-rose-950 border border-amber-300 text-center font-pixel-mono text-[8px] font-bold text-yellow-200">
-                      {hud.activeRaiderDungeon.bossBanner}
+                      {hud.activeRaiderDungeon.boss.activeSkillBanner}
                     </div>
                   )}
                   <div className="grid grid-cols-3 gap-1 pt-0.5">
@@ -1454,36 +1469,121 @@ export const GameHud: React.FC<GameHudProps> = ({
               </button>
               <button
                 type="button"
-                aria-label="Sword Attack"
+                aria-label={usingGun ? 'Shoot Gun' : 'Sword Attack'}
                 data-testid="touch-slash-btn"
                 onPointerDown={() => onVirtualKey('attack', true)}
                 onPointerUp={() => onVirtualKey('attack', false)}
-                className="px-3.5 h-8 bg-[#991b1b]/95 border border-amber-300 text-[11px] font-pixel-mono font-bold text-amber-50 whitespace-nowrap"
+                className={`px-3 h-8 border text-[10px] font-pixel-mono font-bold whitespace-nowrap shrink-0 tabular-nums transition-colors ${
+                  usingGun
+                    ? hud.gunComboActive
+                      ? 'bg-cyan-300 border-white text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.85)]'
+                      : hud.gunComboCooldown <= 0
+                        ? 'bg-[#0e4466]/95 border-cyan-300 text-cyan-50'
+                        : 'bg-[#0b273b]/95 border-cyan-700/70 text-cyan-200/80'
+                    : hud.weaponComboActive
+                      ? 'bg-amber-400 border-white text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]'
+                      : hud.weaponComboCooldown <= 0
+                        ? 'bg-[#991b1b]/95 border-amber-300 text-amber-50'
+                        : 'bg-[#5c1616]/95 border-amber-700/70 text-amber-200/80'
+                }`}
               >
-                Slash
+                {usingGun
+                  ? hud.gunComboCooldown > 0
+                    ? `Shoot ${hud.gunComboCooldown.toFixed(1)}s`
+                    : 'Shoot · AoE'
+                  : hud.weaponComboCooldown > 0
+                    ? `Slash ${hud.weaponComboCooldown.toFixed(1)}s`
+                    : 'Slash · 2x'}
               </button>
             </div>
           )}
 
           <div className="flex items-center gap-1">
+            {(hud.unlockedGuns.length > 0 || !hud.gunsAllowedInRealm) && (
+              <button
+                type="button"
+                data-testid="hud-weapon-mode-toggle"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onSwitchWeaponMode();
+                }}
+                title={
+                  !hud.gunsAllowedInRealm
+                    ? 'Guns are locked inside Dungeons (Available in Raids & Open Realms)'
+                    : 'Switch between Sword and PG3D Gun [G]'
+                }
+                className={`px-1.5 h-9 sm:h-11 border font-pixel-mono text-[8px] sm:text-[9px] font-bold flex flex-col items-center justify-center cursor-pointer shrink-0 whitespace-nowrap ${
+                  !hud.gunsAllowedInRealm
+                    ? 'bg-slate-900/90 border-slate-600/80 text-slate-400'
+                    : usingGun
+                      ? 'bg-cyan-950/95 border-cyan-300 text-cyan-100 shadow-[0_0_8px_rgba(34,211,238,0.45)]'
+                      : 'bg-[#1a110d]/95 border-amber-400/70 text-amber-200'
+                }`}
+              >
+                <span>[G]</span>
+                <span>{!hud.gunsAllowedInRealm ? 'NO GUN' : usingGun ? 'GUN' : 'SWD'}</span>
+              </button>
+            )}
+
             <button
               type="button"
+              data-testid="hud-weapon-style-btn"
               onClick={(e) => {
                 e.currentTarget.blur();
-                onCycleWeapon();
+                if (usingGun) {
+                  onSwitchWeaponMode();
+                } else {
+                  onCycleWeapon();
+                }
               }}
               tabIndex={-1}
-              title="Click to cycle unlocked Sword Style"
-              className="px-1.5 py-1 bg-[#160e13]/95 border border-amber-500/45 hover:border-amber-300 text-left cursor-pointer flex items-center gap-1.5"
+              title={
+                usingGun && equippedGunDef
+                  ? `${equippedGunDef.name} (${equippedGunDef.rarity}) · 2x Shoot: ${equippedGunDef.aoeComboName} (3s CD) · Shoot+Dash: ${equippedGunDef.rayName} +40% SPD (3s CD)`
+                  : `${weapon.name} (${weapon.rarity}) · Double-Slash Combo (1.8s CD): ${weapon.comboFinisherName} — ${weapon.comboDescription}`
+              }
+              className={`px-1.5 py-1 border text-left cursor-pointer flex items-center gap-1.5 transition-colors ${
+                usingGun
+                  ? hud.gunComboActive
+                    ? 'bg-cyan-950/95 border-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
+                    : 'bg-[#091826]/95 border-cyan-400/65 hover:border-cyan-200'
+                  : hud.weaponComboActive
+                    ? 'bg-amber-950/95 border-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.55)]'
+                    : 'bg-[#160e13]/95 border-amber-500/45 hover:border-amber-300'
+              }`}
             >
-              <PixelWeaponIcon weaponId={hud.equippedWeapon} size={22} />
+              {usingGun && hud.equippedGun ? (
+                <PixelGunIcon gunId={hud.equippedGun} size={22} />
+              ) : (
+                <PixelWeaponIcon weaponId={hud.equippedWeapon} size={22} />
+              )}
               <div className="hidden sm:block">
-                <div className="text-[9px] font-pixel-mono text-amber-300 leading-none">
-                  [J] {weapon.styleName}
-                  {(weapon.damageMultiplier ?? 1) > 1 ? ` · ${weapon.damageMultiplier}x` : ''}
+                <div
+                  className={`text-[9px] font-pixel-mono leading-none whitespace-nowrap tabular-nums ${
+                    usingGun ? 'text-cyan-300' : 'text-amber-300'
+                  }`}
+                >
+                  {usingGun && equippedGunDef
+                    ? `[J] ${equippedGunDef.rarity} · ${
+                        hud.gunComboCooldown > 0
+                          ? `AOE ${hud.gunComboCooldown.toFixed(1)}s`
+                          : '2x AOE'
+                      } · ${
+                        hud.gunDashRayCooldown > 0
+                          ? `RAY ${hud.gunDashRayCooldown.toFixed(1)}s`
+                          : 'RAY'
+                      }`
+                    : `[J] ${weapon.rarity} · ${
+                        hud.weaponComboCooldown > 0
+                          ? `CMB ${hud.weaponComboCooldown.toFixed(1)}s`
+                          : '2x CMB'
+                      }`}
                 </div>
                 <div className="text-[10px] font-semibold text-amber-50 whitespace-nowrap mt-0.5">
-                  {weapon.name.split(' ').slice(-2).join(' ')}
+                  {usingGun && equippedGunDef
+                    ? equippedGunDef.name.split(' ').slice(-2).join(' ')
+                    : weapon.name.split(' ').slice(-2).join(' ')}
                 </div>
               </div>
             </button>
@@ -1496,13 +1596,15 @@ export const GameHud: React.FC<GameHudProps> = ({
                 e.currentTarget.blur();
                 onDash();
               }}
-              title="Quick Dash [Shift] (10 ST, 1.0s CD) · Double-Tap: White Aura Invincible +30% SPD"
+              title={`Quick Dash [Shift] (10 ST, 1.0s CD) · Double-Tap: White Aura Invincible +30% SPD (2.5s CD, Base 1.5s + ${hud.auraSkillBonus.toFixed(1)}s from skills)`}
               className={`relative min-w-[46px] sm:min-w-[60px] px-1 h-9 sm:h-11 flex flex-col items-center justify-center border transition-colors cursor-pointer shrink-0 ${
                 hud.whiteAuraSeconds > 0
                   ? 'bg-[#e2e8f0] border-white text-slate-950 shadow-[0_0_12px_rgba(255,255,255,0.75)]'
-                  : hud.dashCooldown <= 0 && hud.stamina >= 10
-                    ? 'bg-[#121c2a]/95 border-cyan-400/80 hover:border-cyan-200 text-cyan-100'
-                    : 'bg-[#0c1118]/85 border-cyan-900/40 text-cyan-200/45'
+                  : hud.whiteAuraCooldown > 0
+                    ? 'bg-[#121620]/95 border-slate-400/70 text-slate-200'
+                    : hud.dashCooldown <= 0 && hud.stamina >= 10
+                      ? 'bg-[#121c2a]/95 border-cyan-400/80 hover:border-cyan-200 text-cyan-100'
+                      : 'bg-[#0c1118]/85 border-cyan-900/40 text-cyan-200/45'
               }`}
             >
               <span
@@ -1510,14 +1612,20 @@ export const GameHud: React.FC<GameHudProps> = ({
                   hud.whiteAuraSeconds > 0 ? 'text-slate-900 font-bold' : 'text-cyan-300'
                 }`}
               >
-                {hud.whiteAuraSeconds > 0 ? 'AURA' : 'SHFT'}
+                {hud.whiteAuraSeconds > 0
+                  ? 'AURA'
+                  : hud.auraSkillBonus > 0
+                    ? `+${hud.auraSkillBonus.toFixed(1)}s`
+                    : 'SHFT'}
               </span>
               <span className="text-[9px] sm:text-[10px] font-pixel-mono mt-0.5 tabular-nums whitespace-nowrap">
                 {hud.whiteAuraSeconds > 0
                   ? `${hud.whiteAuraSeconds.toFixed(1)}s`
-                  : hud.dashCooldown > 0
-                    ? `${hud.dashCooldown.toFixed(1)}s`
-                    : 'DASH'}
+                  : hud.whiteAuraCooldown > 0
+                    ? `A:${hud.whiteAuraCooldown.toFixed(1)}`
+                    : hud.dashCooldown > 0
+                      ? `${hud.dashCooldown.toFixed(1)}s`
+                      : 'DASH'}
               </span>
             </button>
 

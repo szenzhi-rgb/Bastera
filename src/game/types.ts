@@ -14,6 +14,41 @@ export type WeaponId =
   | 'solar_excalibur'
   | 'venom_twinblade';
 
+export type WeaponMode = 'sword' | 'gun';
+
+export type GunId =
+  | 'pixel_peacemaker'
+  | 'neon_spark_blaster'
+  | 'solar_flare_carbine'
+  | 'crystal_prism_shotgun'
+  | 'cyber_pulse_smg'
+  | 'cryo_frost_ray'
+  | 'gravity_singularity'
+  | 'dragon_plasma_gatling'
+  | 'starlight_railgun'
+  | 'quantum_ultimatum';
+
+export interface GunDef {
+  id: GunId;
+  name: string;
+  pg3dInspiration: string;
+  rarity: WeaponRarity;
+  description: string;
+  damage: number;
+  pellets: number;
+  spreadVy: number;
+  fireCooldown: number;
+  projectileSpeed: number;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  magicStoneCost: number;
+  aoeComboName: string;
+  rayName: string;
+  appliesFrost?: boolean;
+  piercingShot?: boolean;
+}
+
 export type WeaponSpecialEffect =
   | 'none'
   | 'burn'
@@ -63,10 +98,15 @@ export type EnemyArchetype =
   | 'raider_void_acolyte'
   | 'raider_hell_executioner';
 
+export type WeaponRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary' | 'Mythic';
+
 export interface WeaponDef {
   id: WeaponId;
   name: string;
   styleName: string;
+  rarity: WeaponRarity;
+  comboFinisherName: string;
+  comboDescription: string;
   description: string;
   sarcasticNote: string;
   damage: number;
@@ -514,6 +554,7 @@ export interface EnemyState {
   stunTimer?: number;
   sideQuestId?: SideQuestId;
   lastSkillThresholdPct?: number;
+  raiderFloor?: 1 | 2 | 3;
 }
 
 export type CitadelBossSkillName = 'Ram n Charge' | 'Stand Barrage' | 'Burst Crush!';
@@ -609,7 +650,15 @@ export interface Projectile {
     | 'jjk_chain_spear'
     | 'jjk_rika_beam_orb'
     | 'jjk_nue_bolt'
-    | 'jjk_collapse_boulder';
+    | 'jjk_collapse_boulder'
+    | 'sheer_heart_attack'
+    | 'life_lotus'
+    | 'star_finger_beam'
+    | 'excalibur_beam'
+    | 'void_cut_slash'
+    | 'gun_bolt'
+    | 'gun_energy_ray'
+    | 'gun_aoe_orb';
   spinPhase?: number;
   targetsCarriage?: boolean;
   boomerangReturn?: boolean;
@@ -622,6 +671,8 @@ export interface Projectile {
   beamLength?: number;
   drainStamina?: number;
   slowSeconds?: number;
+  secondaryColor?: string;
+  appliesFrost?: boolean;
 }
 
 export interface DialogueState {
@@ -692,6 +743,18 @@ export interface PlayerState {
   whiteAuraCooldown?: number;
   standGuardTimer?: number;
   standGuardCooldown?: number;
+  weaponComboCooldown?: number;
+  weaponComboActiveTimer?: number;
+  weaponMode?: WeaponMode;
+  equippedGun?: GunId | null;
+  unlockedGuns?: GunId[];
+  magicStones?: number;
+  gunFireCooldown?: number;
+  gunComboCooldown?: number;
+  gunComboActiveTimer?: number;
+  gunDashRayCooldown?: number;
+  gunSpeedBoostTimer?: number;
+  auraSkillBonus?: number;
 }
 
 export type WorldRole = 'host' | 'guest';
@@ -1244,6 +1307,7 @@ export interface RaiderDungeonDef {
   floors: number; // 3 .. 5
   recommendedLevel: number;
   monsterPool: EnemyArchetype[];
+  floorPools?: [EnemyArchetype[], EnemyArchetype[], EnemyArchetype[]];
   bossName: string;
   bossTitle: string;
   bossMutation: DemonicBossMutation;
@@ -1480,6 +1544,18 @@ export interface HudSnapshot {
   whiteAuraCooldown: number;
   standGuardSeconds: number;
   standGuardCooldown: number;
+  weaponComboCooldown: number;
+  weaponComboActive: boolean;
+  weaponMode: WeaponMode;
+  equippedGun: GunId | null;
+  unlockedGuns: GunId[];
+  magicStones: number;
+  gunComboCooldown: number;
+  gunComboActive: boolean;
+  gunDashRayCooldown: number;
+  gunSpeedBoostSeconds: number;
+  gunsAllowedInRealm: boolean;
+  auraSkillBonus: number;
   starPlatinumActive: boolean;
   starStones: number;
   equippedStand: StandId;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SKILLS, WEAPONS } from '../game/data';
+import { getWeaponComboPower } from '../game/rules';
 import type { HudSnapshot, SkillId, WeaponId } from '../game/types';
 import { PixelItemIcon, PixelSkillIcon, PixelWeaponIcon } from './PixelPortrait';
 
@@ -76,15 +77,18 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                   <div className="flex items-center gap-3 min-w-0">
                     <PixelWeaponIcon weaponId={wid} size={46} />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-amber-100">{w.name}</span>
+                        <span className="px-1 py-0.5 border border-amber-400/50 bg-black/50 font-pixel-mono text-[9px] text-amber-200 uppercase">
+                          {w.rarity}
+                        </span>
                         <span className="font-pixel-mono text-[11px] text-amber-400">
                           · {w.styleName}
                         </span>
                       </div>
                       <p className="text-xs text-amber-100/80 mt-0.5">{w.description}</p>
-                      <p className="font-pixel-mono text-[11px] text-amber-300/70 italic mt-1">
-                        "{w.sarcasticNote}"
+                      <p className="font-pixel-mono text-[10px] text-yellow-300/90 mt-1">
+                        2x Slash ({getWeaponComboPower(wid).multiplier}× · 1.8s CD): {w.comboFinisherName} — {w.comboDescription}
                       </p>
                     </div>
                   </div>

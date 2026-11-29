@@ -1,5 +1,6 @@
 import { gameAudio } from './audio';
 import {
+  GUNS,
   SKILLS,
   STANDS,
   TOTAL_BOSSES,
@@ -166,6 +167,7 @@ import {
 } from './battle';
 import {
   FLAME_ORB_HP_RATIO,
+  WHITE_AURA_SKILL_BONUS_SECONDS,
   WIND_ORB_DAMAGE_BONUS,
   activateStandGuard,
   activateWhiteAuraDash,
@@ -174,8 +176,10 @@ import {
   applyDamageToBoss,
   applyDamageToEnemy,
   assignSkillToSlot,
+  buyOrEquipGun,
   buyOrEquipStand,
   calculateAttackDamage,
+  calculateGunShotDamage,
   clampSecretsCount,
   computeWeaponHitbox,
   craftWeapon,
@@ -183,15 +187,21 @@ import {
   createInitialPlayer,
   equipWeapon,
   getMonsterLevelMultiplier,
+  getWeaponComboPower,
   grantKillStatPoints,
+  isGunAllowedInRealm,
   recordBossFightProgress,
   rectsOverlap,
   rollMonsterOrbDrop,
   startWeaponAttack,
   stepPlayerPhysics,
+  switchPlayerWeaponMode,
+  triggerGunDashRay,
+  triggerGunQuickCombo,
   triggerPlayerDash,
   triggerSkillSlot,
   triggerSpinPokeDash,
+  triggerWeaponQuickCombo,
   updateWarriorCustomization,
   useInventoryItem,
 } from './rules';
@@ -224,6 +234,7 @@ import type {
   GuildInvite,
   GuildMissionId,
   GuildRank,
+  GunId,
   HudSnapshot,
   InteractableProp,
   InventoryItem,
@@ -253,6 +264,7 @@ import type {
   TownRaiderId,
   WarriorCustomization,
   WeaponId,
+  WeaponMode,
   WorldRole,
 } from './types';
 import {
@@ -1449,6 +1461,9 @@ export class BasteraGameEngine {
       return;
     }
     this.realm = room;
+    if (!isGunAllowedInRealm(room) && this.player.weaponMode === 'gun') {
+      switchPlayerWeaponMode(this.player, 'sword', room);
+    }
     this.bossBattle = null;
     this.megaCutscene = null;
     this.activeMissionId = null;
@@ -1616,7 +1631,7 @@ export class BasteraGameEngine {
         life: 3.4,
         maxLife: 3.4,
         damage: 14,
-        kind: 'eldritch_ichor_pool',
+        kind: 'eldritch_ichor_geyser',
         hasHit: false,
       },
       {
@@ -1628,7 +1643,7 @@ export class BasteraGameEngine {
         life: 3.4,
         maxLife: 3.4,
         damage: 16,
-        kind: 'eldritch_bone_spurs',
+        kind: 'eldritch_bone_spire',
         hasHit: false,
       },
     ];
@@ -1772,6 +1787,19 @@ export class BasteraGameEngine {
     this.raiderPoints += rpEarned;
     this.raiderRank = getRaiderRankForPoints(this.raiderPoints);
 
+    const advPromo = promoteGuildRankDirect(this.guildRank, this.inventory);
+    if (advPromo.promoted) {
+      this.guildRank = advPromo.nextRank;
+      this.rankMissionsCompleted = 0;
+      if (this.guildRank === 'S' && !this.crownUnlocked) {
+        this.crownUnlocked = true;
+        this.player.customization.crownStyle = 'solaris_gold';
+        this.player.customization.crownEquipped = true;
+      }
+    }
+
+    const bossMagicStones = 3;
+    this.player.magicStones = (this.player.magicStones ?? 0) + bossMagicStones;
     this.player.gold += goldEarned;
     this.player.statPoints += isFirstClear ? 6 : 3;
     this.player.starStones = (this.player.starStones ?? 0) + dungeon.rewardStarStones;
@@ -1781,11 +1809,14 @@ export class BasteraGameEngine {
     this.enterIsekaiRoom('raider_guild', 460);
     gameAudio.playSecretFound();
     this.spawnBurst(this.player.x + 8, this.player.y, 32, '#ef4444');
+    const advRankText = advPromo.promoted ? ` · Adventurer Rank -> ${advPromo.nextRank}!` : '';
     this.showSecretCaption(
-      promoted
-        ? `DUNGEON CLEARED · RANK UP TO ${this.raiderRank.toUpperCase()}!`
-        : `${dungeon.code} CONQUERED!`,
-      `Slain ${bossName}! +${goldEarned}G · +${rpEarned} Raider Pts · +${dungeon.rewardStarStones} Star Stones!`,
+      advPromo.promoted
+        ? `RAID CLEARED · ${advPromo.nextRank}-RANK ADVENTURER!`
+        : promoted
+          ? `DUNGEON CLEARED · RAIDER ${this.raiderRank.toUpperCase()}!`
+          : `${dungeon.code} CONQUERED!`,
+      `Slain ${bossName}! +${goldEarned}G · +${bossMagicStones} Magic Stones · +${rpEarned} Raider Pts · ★${dungeon.rewardStarStones}${advRankText}`,
     );
     void this.saveCurrentGame('autosave', true);
     this.emitHud(true);
@@ -1898,6 +1929,9 @@ export class BasteraGameEngine {
     }
 
     this.realm = mission.realm;
+    if (!isGunAllowedInRealm(mission.realm) && this.player.weaponMode === 'gun') {
+      switchPlayerWeaponMode(this.player, 'sword', mission.realm);
+    }
     this.activeMissionId = mission.id;
     this.acceptedMissionId = null;
     this.dungeonDepth = 1;
@@ -1977,6 +2011,9 @@ export class BasteraGameEngine {
   public returnToCitadel(): void {
     this.restoreArenaPlayerHp();
     this.realm = 'citadel';
+    if (this.player.weaponMode === 'gun') {
+      switchPlayerWeaponMode(this.player, 'sword', 'citadel');
+    }
     this.activeMissionId = null;
     this.isekaiNpcs = [];
     this.isekaiPlatforms = [];
@@ -2051,9 +2088,16 @@ export class BasteraGameEngine {
     } else if (this.heldKeys.has('ArrowRight') || this.heldKeys.has('KeyD') || this.virtualInput.right) {
       this.player.facing = 1;
     }
-    if (this.simTime - this.lastSlashInputTime <= 0.28) {
-      this.executeSpinPokeDash();
-      return;
+    if (this.simTime - this.lastSlashInputTime <= 0.3) {
+      if (this.isPlayerUsingGun()) {
+        if ((this.player.gunDashRayCooldown ?? 0) <= 0) {
+          this.executeGunDashRay();
+          return;
+        }
+      } else {
+        this.executeSpinPokeDash();
+        return;
+      }
     }
     if (this.simTime - this.lastDashTapTime <= 0.48 && activateWhiteAuraDash(this.player)) {
       this.lastDashTapTime = -10;
@@ -2099,6 +2143,563 @@ export class BasteraGameEngine {
       this.resolveMeleeHits(chunks, 1.35);
       this.emitHud();
     }
+  }
+
+  private executeWeaponQuickCombo(): void {
+    if (this.dungeonChoicePending) return;
+    const combo = triggerWeaponQuickCombo(this.player);
+    if (!combo.ok) return;
+
+    this.lastSlashInputTime = -10;
+    this.meleeHitIds.clear();
+    const weapon = WEAPONS[this.player.equippedWeapon];
+    const power = getWeaponComboPower(this.player.equippedWeapon);
+    const chunks = this.realm === 'citadel' ? this.getActiveChunks() : [];
+
+    gameAudio.playSwordSlash(this.player.equippedWeapon, 2);
+    gameAudio.playSkill('candlefire_wave');
+    this.trauma = Math.min(1, this.trauma + Math.min(0.85, 0.24 + (power.scaleFactor - 1.3) * 0.48));
+    this.speedLineTimer = 0.45;
+    this.spawnAfterimage(weapon.color);
+    this.spawnBurst(
+      this.player.x + 8 + this.player.facing * 26,
+      this.player.y + 10,
+      Math.round(14 * power.scaleFactor),
+      weapon.color,
+    );
+    this.spawnFloatingText(
+      this.player.x + 8,
+      this.player.y - 16,
+      `${combo.finisherName.toUpperCase()}!`,
+      weapon.color,
+    );
+
+    this.resolveMeleeHits(chunks, power.multiplier, true);
+
+    const originX = this.player.x + (this.player.facing === 1 ? 20 : -4);
+    const originY = this.player.y + 11;
+    const waveDmg = (ratio: number) => Math.max(8, Math.round(this.getPlayerAttackDamage(power.multiplier * ratio, true)));
+    const wid = this.player.equippedWeapon;
+
+    if (wid === 'claymore') {
+      this.groundCracks.push({
+        id: `crack_clay_${Math.round(this.simTime * 1000)}`,
+        x: this.player.x + this.player.facing * 30,
+        y: FLOOR_Y,
+        width: 56,
+        life: 2.2,
+        maxLife: 2.2,
+        seed: Math.floor(this.simTime * 41) + 7,
+      });
+      this.projectiles.push({
+        id: `wcmb_clay_${this.simTime}`,
+        x: originX,
+        y: originY,
+        vx: this.player.facing * 320,
+        vy: 0,
+        radius: 11,
+        damage: waveDmg(0.55),
+        fromPlayer: true,
+        color: '#e2e8f0',
+        life: 0.55,
+        kind: 'slash_wave',
+      });
+    } else if (wid === 'rapier') {
+      for (const vy of [-48, -24, 0, 24, 48]) {
+        this.projectiles.push({
+          id: `wcmb_rap_${this.simTime}_${vy}`,
+          x: originX,
+          y: originY,
+          vx: this.player.facing * 440,
+          vy,
+          radius: 7,
+          damage: waveDmg(0.32),
+          fromPlayer: true,
+          color: '#fde047',
+          life: 0.5,
+          kind: 'slash_wave',
+          hitTargetIds: [],
+        });
+      }
+    } else if (wid === 'venom_twinblade') {
+      this.spawnBurst(originX + this.player.facing * 24, originY, 22, '#84cc16');
+      for (const vy of [-55, 0, 55]) {
+        this.projectiles.push({
+          id: `wcmb_ven_${this.simTime}_${vy}`,
+          x: originX,
+          y: originY,
+          vx: this.player.facing * 365,
+          vy,
+          radius: 8,
+          damage: waveDmg(0.45),
+          fromPlayer: true,
+          color: '#84cc16',
+          life: 0.65,
+          kind: 'knife',
+        });
+      }
+      for (const ch of chunks) {
+        for (const en of ch.enemies) {
+          if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 130) {
+            en.statusVenomTimer = 4.2;
+          }
+        }
+      }
+      for (const en of this.isekaiEnemies) {
+        if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 130) {
+          en.statusVenomTimer = 4.2;
+        }
+      }
+    } else if (wid === 'crescent') {
+      for (const dir of [-1, 1] as const) {
+        for (const vy of [-24, 24]) {
+          this.projectiles.push({
+            id: `wcmb_cres_${this.simTime}_${dir}_${vy}`,
+            x: this.player.x + 8,
+            y: originY,
+            vx: dir * 360,
+            vy,
+            radius: 10,
+            damage: waveDmg(0.42),
+            fromPlayer: true,
+            color: '#60a5fa',
+            life: 0.65,
+            kind: 'slash_wave',
+          });
+        }
+      }
+    } else if (wid === 'azure_glaive') {
+      for (const vy of [-38, 0, 38]) {
+        this.projectiles.push({
+          id: `wcmb_az_${this.simTime}_${vy}`,
+          x: originX,
+          y: originY,
+          vx: this.player.facing * 395,
+          vy,
+          radius: 11,
+          damage: waveDmg(0.48),
+          fromPlayer: true,
+          color: '#38bdf8',
+          life: 0.72,
+          kind: 'slash_wave',
+        });
+      }
+      for (const ch of chunks) {
+        for (const en of ch.enemies) {
+          if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 150) {
+            en.statusFrostTimer = 3.8;
+          }
+        }
+      }
+      for (const en of this.isekaiEnemies) {
+        if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 150) {
+          en.statusFrostTimer = 3.8;
+        }
+      }
+    } else if (wid === 'emerald_zephyr') {
+      for (const vy of [-42, 0, 42]) {
+        this.projectiles.push({
+          id: `wcmb_zep_${this.simTime}_${vy}`,
+          x: originX,
+          y: originY,
+          vx: this.player.facing * 465,
+          vy,
+          radius: 12,
+          damage: waveDmg(0.52),
+          fromPlayer: true,
+          color: '#34d399',
+          life: 0.75,
+          kind: 'slash_wave',
+        });
+      }
+    } else if (wid === 'katana') {
+      this.player.x += this.player.facing * 52;
+      for (const vy of [-52, -16, 16, 52]) {
+        this.projectiles.push({
+          id: `wcmb_kat_${this.simTime}_${vy}`,
+          x: originX,
+          y: originY,
+          vx: this.player.facing * 380,
+          vy,
+          radius: 15,
+          damage: waveDmg(0.5),
+          fromPlayer: true,
+          color: '#c4b5fd',
+          life: 0.75,
+          kind: 'void_cut_slash',
+          hitTargetIds: [],
+        });
+      }
+    } else if (wid === 'runeblade') {
+      this.groundCracks.push({
+        id: `crack_rune_${Math.round(this.simTime * 1000)}`,
+        x: this.player.x + this.player.facing * 42,
+        y: FLOOR_Y,
+        width: 96,
+        life: 3.2,
+        maxLife: 3.2,
+        seed: Math.floor(this.simTime * 53) + 19,
+      });
+      for (const dir of [-1, 1] as const) {
+        this.projectiles.push({
+          id: `wcmb_rune_${this.simTime}_${dir}`,
+          x: this.player.x + 8,
+          y: originY,
+          vx: dir * 350,
+          vy: 0,
+          radius: 14,
+          damage: waveDmg(0.62),
+          fromPlayer: true,
+          color: '#f87171',
+          life: 0.75,
+          kind: 'slash_wave',
+        });
+      }
+    } else if (wid === 'crimson_reaper') {
+      const heal = Math.max(12, Math.round(this.player.maxHp * 0.16));
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 28, `+${heal} HP`, '#fb7185');
+      for (const dir of [-1, 1] as const) {
+        this.projectiles.push({
+          id: `wcmb_reap_${this.simTime}_${dir}`,
+          x: this.player.x + 8,
+          y: originY,
+          vx: dir * 365,
+          vy: -14,
+          radius: 13,
+          damage: waveDmg(0.58),
+          fromPlayer: true,
+          color: '#fb7185',
+          life: 0.72,
+          kind: 'slash_wave',
+        });
+      }
+    } else if (wid === 'thunder_odachi') {
+      this.trauma = Math.min(1, this.trauma + 0.45);
+      for (const offset of [48, 108, 168]) {
+        this.projectiles.push({
+          id: `wcmb_thun_${this.simTime}_${offset}`,
+          x: this.player.x + 8 + this.player.facing * offset,
+          y: this.player.y - 96,
+          vx: this.player.facing * 45,
+          vy: 560,
+          radius: 16,
+          damage: waveDmg(0.65),
+          fromPlayer: true,
+          color: '#facc15',
+          life: 0.52,
+          kind: 'jjk_lightning_bolt',
+        });
+      }
+    } else if (wid === 'solar_excalibur') {
+      this.projectiles.push({
+        id: `wcmb_excal_${this.simTime}`,
+        x: originX,
+        y: originY - 2,
+        vx: this.player.facing * 520,
+        vy: 0,
+        radius: 20,
+        damage: waveDmg(0.95),
+        fromPlayer: true,
+        color: '#fde047',
+        life: 1.05,
+        kind: 'excalibur_beam',
+        hitTargetIds: [],
+      });
+    } else if (wid === 'fire_sword') {
+      this.trauma = 0.9;
+      for (const [idx, vy] of ([-85, -40, 0, 40, 85] as const).entries()) {
+        this.projectiles.push({
+          id: `wcmb_fire_${this.simTime}_${idx}`,
+          x: originX,
+          y: originY,
+          vx: this.player.facing * (300 + idx * 24),
+          vy,
+          radius: 14,
+          damage: waveDmg(0.64),
+          fromPlayer: true,
+          color: '#fb923c',
+          life: 0.92,
+          kind: 'fireball',
+        });
+      }
+      for (const ch of chunks) {
+        for (const en of ch.enemies) {
+          if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 170) {
+            en.statusBurnTimer = 4.0;
+          }
+        }
+      }
+      for (const en of this.isekaiEnemies) {
+        if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 170) {
+          en.statusBurnTimer = 4.0;
+        }
+      }
+    }
+
+    this.emitHud(true);
+  }
+
+  private isPlayerUsingGun(): boolean {
+    return (
+      isGunAllowedInRealm(this.realm) &&
+      this.player.weaponMode === 'gun' &&
+      Boolean(this.player.equippedGun && GUNS[this.player.equippedGun])
+    );
+  }
+
+  public switchWeaponMode(targetMode?: WeaponMode): { ok: boolean; mode: WeaponMode; message: string } {
+    const desired: WeaponMode =
+      targetMode ?? (this.player.weaponMode === 'gun' ? 'sword' : 'gun');
+    const res = switchPlayerWeaponMode(this.player, desired, this.realm);
+    if (res.ok) {
+      gameAudio.playJump();
+    }
+    this.showAnnouncement(res.message);
+    this.emitHud(true);
+    return res;
+  }
+
+  public buyOrEquipGunById(gunId: GunId): { ok: boolean; purchased: boolean; message: string } {
+    const res = buyOrEquipGun(this.player, gunId, this.realm);
+    if (res.ok) {
+      gameAudio.playSecretFound();
+      if (!isGunAllowedInRealm(this.realm)) {
+        this.showAnnouncement(`${res.message} (Switchable outside Dungeons!)`);
+      } else {
+        this.showAnnouncement(res.message);
+      }
+    } else {
+      this.showAnnouncement(res.message);
+    }
+    this.emitHud(true);
+    return res;
+  }
+
+  private applyGunAoeBlast(
+    cx: number,
+    cy: number,
+    radius: number,
+    damage: number,
+    primaryColor: string,
+    secondaryColor?: string,
+    appliesFrost?: boolean,
+  ): void {
+    const chunks = this.realm === 'citadel' ? this.getActiveChunks() : [];
+    const burstColor = secondaryColor ?? primaryColor;
+    this.spawnBurst(cx, cy, 24, primaryColor);
+    this.spawnBurst(cx, cy, 16, burstColor);
+
+    for (const ch of chunks) {
+      for (const en of ch.enemies) {
+        if (en.state === 'ko') continue;
+        const ex = en.x + en.w / 2;
+        const ey = en.y + en.h / 2;
+        if (Math.hypot(ex - cx, ey - cy) <= radius + 16) {
+          const kb = (Math.sign(ex - cx) || this.player.facing) * 140;
+          const res = applyDamageToEnemy(en, damage, kb);
+          if (appliesFrost) en.statusFrostTimer = Math.max(en.statusFrostTimer ?? 0, 2.5);
+          this.spawnFloatingText(en.x + 8, en.y - 8, `${damage}`, primaryColor);
+          if (res.killed) this.onEnemyKilled(en);
+        }
+      }
+      if (ch.boss && !ch.boss.defeated && canPlayerEngageBoss(this.worldRole)) {
+        const b = ch.boss;
+        const bx = b.x + b.w / 2;
+        const by = b.y + b.h / 2;
+        if (Math.hypot(bx - cx, by - cy) <= radius + 28) {
+          const kb = (Math.sign(bx - cx) || this.player.facing) * 65;
+          const res = applyDamageToBoss(b, damage, kb);
+          this.spawnFloatingText(b.x + 12, b.y - 10, `${damage}`, primaryColor);
+          if (res.defeatedNow) this.onBossDefeated(b);
+        }
+      }
+    }
+    for (const en of this.isekaiEnemies) {
+      if (en.state === 'ko') continue;
+      const ex = en.x + en.w / 2;
+      const ey = en.y + en.h / 2;
+      if (Math.hypot(ex - cx, ey - cy) <= radius + 16) {
+        const kb = (Math.sign(ex - cx) || this.player.facing) * 140;
+        const res = applyDamageToEnemy(en, damage, kb);
+        if (appliesFrost) en.statusFrostTimer = Math.max(en.statusFrostTimer ?? 0, 2.5);
+        this.spawnFloatingText(en.x + 8, en.y - 8, `${damage}`, primaryColor);
+        if (res.killed) this.onIsekaiEnemyKilled(en);
+      }
+    }
+    for (const dk of this.demonKings) {
+      if (dk.defeated || dk.hp <= 0 || dk.index !== this.activeDemonKingStage) continue;
+      const dx = dk.x + dk.w / 2;
+      const dy = dk.y + dk.h / 2;
+      if (Math.hypot(dx - cx, dy - cy) <= radius + 24) {
+        const dkDmg = dk.windVulnerable ? Math.round(damage * (1 + WIND_ORB_DAMAGE_BONUS)) : damage;
+        this.damageDemonKing(dk, dkDmg, (Math.sign(dx - cx) || this.player.facing) * 90);
+      }
+    }
+    if (this.realm === 'isekai_town' && this.townRaid && this.townRaid.hp > 0) {
+      const raid = this.townRaid;
+      const rx = raid.x + raid.w / 2;
+      const ry = raid.y + raid.h / 2;
+      if (Math.hypot(rx - cx, ry - cy) <= radius + 26) {
+        const rDmg = raid.windVulnerable ? Math.round(damage * (1 + WIND_ORB_DAMAGE_BONUS)) : damage;
+        raid.hp = Math.max(0, raid.hp - rDmg);
+        raid.hitFlash = 0.14;
+        this.spawnFloatingText(rx, raid.y - 8, `${rDmg}`, primaryColor);
+        if (raid.hp <= 0) this.onTownRaidDefeated();
+      }
+    }
+    if (this.realm === 'dueling_arena' && this.arenaDuel && this.arenaDuel.hp > 0) {
+      const duel = this.arenaDuel;
+      const ax = duel.x + duel.w / 2;
+      const ay = duel.y + duel.h / 2;
+      if (Math.hypot(ax - cx, ay - cy) <= radius + 20) {
+        if (duel.invulnTimer > 0) {
+          this.spawnFloatingText(ax, duel.y - 12, 'DODGED!', '#cbd5e1');
+        } else {
+          const rawDmg = duel.windVulnerable ? Math.round(damage * (1 + WIND_ORB_DAMAGE_BONUS)) : damage;
+          const aDmg = duel.guardTimer > 0 ? Math.max(1, Math.round(rawDmg * 0.3)) : rawDmg;
+          duel.hp = Math.max(0, duel.hp - aDmg);
+          duel.hitFlash = 0.14;
+          this.arenaCrowdHypeTimer = 0.85;
+          this.spawnFloatingText(ax, duel.y - 8, `${aDmg}`, primaryColor);
+          if (duel.hp <= 0) this.handleArenaRoundEnd('player');
+        }
+      }
+    }
+    if (this.realm === 'raider_dungeon' && this.raiderDemonicBoss && this.raiderDemonicBoss.hp > 0) {
+      const rb = this.raiderDemonicBoss;
+      const bx = rb.x + rb.w / 2;
+      const by = rb.y + rb.h / 2;
+      if (Math.hypot(bx - cx, by - cy) <= radius + 28) {
+        rb.hp = Math.max(0, rb.hp - damage);
+        rb.hitFlash = 0.14;
+        this.spawnFloatingText(bx, rb.y - 8, `${damage}`, primaryColor);
+        if (rb.hp <= 0) this.completeRaiderDungeonVictory();
+      }
+    }
+  }
+
+  private fireEquippedGun(): void {
+    const gunId = this.player.equippedGun;
+    if (!gunId || !GUNS[gunId] || !this.isPlayerUsingGun()) return;
+    if ((this.player.gunFireCooldown ?? 0) > 0) return;
+
+    const gun = GUNS[gunId];
+    this.player.gunFireCooldown = gun.fireCooldown;
+    this.player.attackPhase = 'active';
+    this.player.attackTimer = 0.08;
+    const muzzleX = this.player.x + (this.player.facing === 1 ? 22 : -6);
+    const muzzleY = this.player.y + 11;
+    const shotDmg = calculateGunShotDamage(this.player, gunId, 1);
+
+    const count = Math.max(1, gun.pellets);
+    for (let p = 0; p < count; p++) {
+      const offsetIdx = count === 1 ? 0 : p - (count - 1) / 2;
+      const spreadY = count === 1 ? gun.spreadVy * (Math.random() - 0.5) * 2 : offsetIdx * gun.spreadVy;
+      this.projectiles.push({
+        id: `gun_bolt_${this.simTime}_${p}`,
+        x: muzzleX,
+        y: muzzleY,
+        vx: this.player.facing * gun.projectileSpeed,
+        vy: spreadY,
+        radius: 6,
+        damage: shotDmg,
+        fromPlayer: true,
+        color: gun.primaryColor,
+        secondaryColor: gun.secondaryColor,
+        appliesFrost: gun.appliesFrost,
+        life: 0.95,
+        kind: 'gun_bolt',
+        hitTargetIds: gun.piercingShot ? [] : undefined,
+      });
+    }
+    this.spawnBurst(muzzleX, muzzleY, 7, gun.primaryColor);
+    gameAudio.playSkill('blade_dash');
+    this.emitHud();
+  }
+
+  private executeGunQuickCombo(): void {
+    if (this.dungeonChoicePending || !this.isPlayerUsingGun()) return;
+    const combo = triggerGunQuickCombo(this.player);
+    if (!combo.ok || !combo.gunId) return;
+
+    this.lastSlashInputTime = -10;
+    const gun = GUNS[combo.gunId];
+    const originX = this.player.x + 8 + this.player.facing * 24;
+    const originY = this.player.y + 11;
+    const aoeDmg = calculateGunShotDamage(this.player, combo.gunId, 1.85);
+
+    this.trauma = Math.min(1, this.trauma + 0.42);
+    this.speedLineTimer = 0.42;
+    this.spawnAfterimage(gun.primaryColor);
+    this.spawnFloatingText(this.player.x + 8, this.player.y - 16, `${combo.comboName.toUpperCase()}!`, gun.primaryColor);
+    gameAudio.playSkill('candlefire_wave');
+
+    // Immediate wide flashy AoE detonation + 3 bursts of plasma orbs
+    this.applyGunAoeBlast(originX, originY, 128, aoeDmg, gun.primaryColor, gun.secondaryColor, gun.appliesFrost);
+    for (const vy of [-42, 0, 42]) {
+      this.projectiles.push({
+        id: `gun_aoe_${this.simTime}_${vy}`,
+        x: originX,
+        y: originY,
+        vx: this.player.facing * 320,
+        vy,
+        radius: 11,
+        damage: Math.max(8, Math.round(aoeDmg * 0.65)),
+        fromPlayer: true,
+        color: gun.primaryColor,
+        secondaryColor: gun.secondaryColor,
+        appliesFrost: gun.appliesFrost,
+        life: 0.72,
+        kind: 'gun_aoe_orb',
+      });
+    }
+    this.emitHud(true);
+  }
+
+  private executeGunDashRay(): void {
+    if (this.dungeonChoicePending || !this.isPlayerUsingGun()) return;
+    const ray = triggerGunDashRay(this.player);
+    if (!ray.ok || !ray.gunId) return;
+
+    this.lastSlashInputTime = -10;
+    this.lastDashInputTime = -10;
+    const gun = GUNS[ray.gunId];
+    const rayDmg = calculateGunShotDamage(this.player, ray.gunId, 2.0);
+    const muzzleX = this.player.x + (this.player.facing === 1 ? 22 : -6);
+    const muzzleY = this.player.y + 11;
+
+    gameAudio.playSkill('candlefire_wave');
+    gameAudio.playSecretFound();
+    this.trauma = Math.min(1, this.trauma + 0.48);
+    this.speedLineTimer = 0.55;
+    this.spawnAfterimage(gun.secondaryColor);
+    this.spawnBurst(muzzleX, muzzleY, 22, gun.primaryColor);
+    this.spawnFloatingText(
+      this.player.x + 8,
+      this.player.y - 18,
+      `${ray.rayName.toUpperCase()} · +40% SPD!`,
+      gun.secondaryColor,
+    );
+
+    this.projectiles.push({
+      id: `gun_ray_${this.simTime}`,
+      x: muzzleX,
+      y: muzzleY,
+      vx: this.player.facing * 640,
+      vy: 0,
+      radius: 18,
+      beamLength: 155,
+      damage: rayDmg,
+      fromPlayer: true,
+      color: gun.primaryColor,
+      secondaryColor: gun.secondaryColor,
+      appliesFrost: gun.appliesFrost,
+      life: 0.68,
+      kind: 'gun_energy_ray',
+      hitTargetIds: [],
+    });
+    this.emitHud(true);
   }
 
   public equipWeaponById(weaponId: WeaponId): void {
@@ -2840,10 +3441,32 @@ export class BasteraGameEngine {
     }
     const arenaRoundLocked = this.isArenaRoundLocked();
 
+    if (!arenaRoundLocked && this.justPressed.has('KeyG')) {
+      this.player.idleTimer = 0;
+      this.switchWeaponMode();
+    }
+
     if (!arenaRoundLocked && (this.justPressed.has('KeyJ') || this.justPressed.has('KeyZ'))) {
       this.player.idleTimer = 0;
-      if (this.simTime - this.lastDashInputTime <= 0.28) {
+      if (this.isPlayerUsingGun()) {
+        if (this.simTime - this.lastDashInputTime <= 0.3 && (this.player.gunDashRayCooldown ?? 0) <= 0) {
+          this.executeGunDashRay();
+        } else if (
+          (this.player.gunComboCooldown ?? 0) <= 0 &&
+          this.simTime - this.lastSlashInputTime <= 0.38
+        ) {
+          this.executeGunQuickCombo();
+        } else {
+          this.lastSlashInputTime = this.simTime;
+          this.fireEquippedGun();
+        }
+      } else if (this.simTime - this.lastDashInputTime <= 0.28) {
         this.executeSpinPokeDash();
+      } else if (
+        (this.player.weaponComboCooldown ?? 0) <= 0 &&
+        this.simTime - this.lastSlashInputTime <= 0.38
+      ) {
+        this.executeWeaponQuickCombo();
       } else {
         this.lastSlashInputTime = this.simTime;
         if (startWeaponAttack(this.player)) {
@@ -3723,6 +4346,12 @@ export class BasteraGameEngine {
     const skill = SKILLS[res.skillId];
     gameAudio.playSkill(res.skillId);
     this.spawnBurst(this.player.x + 8, this.player.y + 12, 14, skill.color);
+    this.spawnFloatingText(
+      this.player.x + 8,
+      this.player.y - 24,
+      `+${WHITE_AURA_SKILL_BONUS_SECONDS}s AURA`,
+      '#e2e8f0',
+    );
 
     const chunks = this.realm === 'citadel' ? this.getActiveChunks() : [];
 
@@ -3967,19 +4596,50 @@ export class BasteraGameEngine {
     this.spawnBurst(this.player.x + 8, this.player.y + 12, 20, def.accentColor);
 
     if (standId === 'star_platinum') {
-      this.starPlatinumTimer = 3.0;
+      this.starPlatinumTimer = 3.2;
       this.starPlatinumTickTimer = 0;
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 14, 'STAR PLATINUM: ORA!', '#c4b5fd');
+      this.player.chronoFreezeTimer = Math.max(this.player.chronoFreezeTimer, 0.75);
+      const beamDmg = Math.max(14, Math.round(this.getPlayerAttackDamage(1.65, true)));
+      this.projectiles.push({
+        id: `sp_finger_${this.simTime}`,
+        x: this.player.x + (this.player.facing === 1 ? 24 : -8),
+        y: this.player.y + 8,
+        vx: this.player.facing * 460,
+        vy: 0,
+        radius: 11,
+        damage: beamDmg,
+        fromPlayer: true,
+        color: '#a855f7',
+        life: 0.78,
+        kind: 'star_finger_beam',
+        hitTargetIds: [],
+      });
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 14, 'STAR PLATINUM: ZA WARUDO · ORA!', '#c4b5fd');
       this.resolveStarPlatinumTick(chunks);
       return;
     }
 
-    this.standSummonFx = { standId, timer: 1.25, facing: this.player.facing };
+    this.standSummonFx = { standId, timer: 1.95, facing: this.player.facing };
 
     if (standId === 'the_hand') {
+      const destX = Math.max(24, this.player.x + this.player.facing * 40);
+      this.spawnBurst(this.player.x + this.player.facing * 36, this.player.y + 10, 26, '#38bdf8');
       const target = this.findNearestStandTarget(chunks, 420);
-      const destX = Math.max(24, this.player.x + this.player.facing * 38);
-      this.spawnBurst(this.player.x + this.player.facing * 32, this.player.y + 10, 22, '#38bdf8');
+      const handDmg = Math.max(16, Math.round(this.getPlayerAttackDamage(2.1, true)));
+      for (const ch of chunks) {
+        for (const en of ch.enemies) {
+          if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 420) {
+            en.x = destX;
+            en.stunTimer = Math.max(en.stunTimer ?? 0, 2.2);
+          }
+        }
+      }
+      for (const en of this.isekaiEnemies) {
+        if (en.state !== 'ko' && Math.hypot(en.x - this.player.x, en.y - this.player.y) <= 420) {
+          en.x = destX;
+          en.stunTimer = Math.max(en.stunTimer ?? 0, 2.2);
+        }
+      }
       if (target) {
         if ('arenaMinX' in target.ref) {
           const b = target.ref as ActiveBoss;
@@ -3987,118 +4647,195 @@ export class BasteraGameEngine {
         } else {
           target.ref.x = destX;
         }
-        const dmg = Math.max(12, Math.round(calculateAttackDamage(this.player, 1.85, true)));
-        this.applyDirectStandHit(target, dmg, this.player.facing * 40, 2.0, `THE HAND! ${dmg} (2s STUN)`, '#38bdf8');
-        this.spawnBurst(destX + 10, this.player.y + 8, 18, '#e0f2fe');
+        this.applyDirectStandHit(target, handDmg, this.player.facing * 40, 2.2, `GAON! ERASED ${handDmg}`, '#38bdf8');
+        this.spawnBurst(destX + 10, this.player.y + 8, 22, '#e0f2fe');
       } else {
-        this.spawnFloatingText(this.player.x + 8, this.player.y - 14, 'GAON! SPACE SCRAPE!', '#38bdf8');
+        this.spawnFloatingText(this.player.x + 8, this.player.y - 14, 'GAON! SPACE ERASE!', '#38bdf8');
       }
+      this.projectiles.push({
+        id: `th_scrape_${this.simTime}`,
+        x: this.player.x + (this.player.facing === 1 ? 20 : -4),
+        y: this.player.y + 10,
+        vx: this.player.facing * 340,
+        vy: 0,
+        radius: 13,
+        damage: Math.round(handDmg * 0.72),
+        fromPlayer: true,
+        color: '#38bdf8',
+        life: 0.55,
+        kind: 'void_cut_slash',
+        hitTargetIds: [],
+      });
     } else if (standId === 'scary_monsters') {
       this.player.dinoFormTimer = 4.0;
-      this.spawnBurst(this.player.x + 8, this.player.y + 12, 24, '#22c55e');
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'DINOSTAND · 4.0s!', '#4ade80');
+      const dmg = Math.max(12, Math.round(this.getPlayerAttackDamage(1.15, true)));
+      for (const vy of [-36, 0, 36]) {
+        this.projectiles.push({
+          id: `sm_claw_${this.simTime}_${vy}`,
+          x: this.player.x + (this.player.facing === 1 ? 20 : -4),
+          y: this.player.y + 10,
+          vx: this.player.facing * 390,
+          vy,
+          radius: 10,
+          damage: dmg,
+          fromPlayer: true,
+          color: '#22c55e',
+          life: 0.6,
+          kind: 'slash_wave',
+        });
+      }
+      this.spawnBurst(this.player.x + 8, this.player.y + 12, 26, '#22c55e');
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'SCARY MONSTERS · USHAAA!', '#4ade80');
     } else if (standId === 'chili_pepper') {
       this.chiliPepperTimer = 4.0;
       this.chiliPepperZapTimer = 0.05;
       this.spawnBurst(this.player.x + 8, this.player.y + 10, 22, '#facc15');
       this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'CHILI PEPPER · 4.0s!', '#fef08a');
     } else if (standId === 'gyro_ball') {
-      const dmg = Math.max(10, Math.round(calculateAttackDamage(this.player, 1.25, true)));
+      const dmg = Math.max(12, Math.round(this.getPlayerAttackDamage(1.35, true)));
       for (const vy of [-55, 0, 55]) {
         this.projectiles.push({
           id: `gb_bb_${this.simTime}_${vy}`,
           x: this.player.x + (this.player.facing === 1 ? 20 : -4),
           y: this.player.y + 12,
-          vx: this.player.facing * 410,
+          vx: this.player.facing * 430,
           vy,
           radius: 15,
           damage: dmg,
           fromPlayer: true,
           color: '#22c55e',
-          life: 1.55,
+          life: 1.6,
           kind: 'gyro_ball',
           boomerangReturn: false,
           boomerangAge: 0,
           hitTargetIds: [],
         });
       }
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'BALL BREAKER!', '#4ade80');
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'BALL BREAKER · GOLDEN SPIN!', '#4ade80');
     } else if (standId === 'crazy_diamond') {
-      const heal = Math.max(18, Math.round(this.player.maxHp * 0.28));
+      const heal = Math.max(20, Math.round(this.player.maxHp * 0.3));
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
       this.spawnFloatingText(this.player.x + 8, this.player.y - 16, `DORARARA! +${heal} HP`, '#f472b6');
-      this.spawnBurst(this.player.x + this.player.facing * 32, this.player.y + 10, 22, '#f472b6');
-      this.resolveMeleeHits(chunks, 1.65, true);
+      this.spawnBurst(this.player.x + this.player.facing * 32, this.player.y + 10, 26, '#f472b6');
+      this.resolveMeleeHits(chunks, 1.85, true);
+      const shardDmg = Math.max(10, Math.round(this.getPlayerAttackDamage(0.9, true)));
+      for (const vy of [-40, 0, 40]) {
+        this.projectiles.push({
+          id: `cd_shard_${this.simTime}_${vy}`,
+          x: this.player.x + (this.player.facing === 1 ? 20 : -4),
+          y: this.player.y + 10,
+          vx: this.player.facing * 370,
+          vy,
+          radius: 9,
+          damage: shardDmg,
+          fromPlayer: true,
+          color: '#f472b6',
+          life: 0.65,
+          kind: 'slash_wave',
+        });
+      }
     } else if (standId === 'killer_queen') {
-      const dmg = Math.max(16, Math.round(calculateAttackDamage(this.player, 2.4, true)));
+      const dmg = Math.max(16, Math.round(this.getPlayerAttackDamage(2.35, true)));
       this.projectiles.push({
         id: `kq_${this.simTime}_${Math.random()}`,
         x: this.player.x + (this.player.facing === 1 ? 20 : -4),
         y: this.player.y + 12,
-        vx: this.player.facing * 290,
+        vx: this.player.facing * 310,
         vy: 0,
-        radius: 11,
+        radius: 12,
         damage: dmg,
         fromPlayer: true,
         color: '#f472b6',
         life: 1.4,
         kind: 'fireball',
       });
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'KILLER QUEEN: DETONATE!', '#f9a8d4');
+      this.projectiles.push({
+        id: `kq_sha_${this.simTime}`,
+        x: this.player.x + (this.player.facing === 1 ? 22 : -6),
+        y: this.player.y + 16,
+        vx: this.player.facing * 230,
+        vy: -20,
+        radius: 10,
+        damage: Math.round(dmg * 0.85),
+        fromPlayer: true,
+        color: '#facc15',
+        life: 2.1,
+        kind: 'sheer_heart_attack',
+        homingStrength: 4.5,
+      });
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'KILLER QUEEN · SHEER HEART ATTACK!', '#f9a8d4');
     } else if (standId === 'golden_experience') {
-      const heal = Math.max(15, Math.round(this.player.maxHp * 0.22));
+      const heal = Math.max(18, Math.round(this.player.maxHp * 0.25));
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
       this.resolveBonusTimer = 5.0;
-      this.player.damageBoostMultiplier = Math.max(this.player.damageBoostMultiplier, 1.3);
+      this.player.damageBoostMultiplier = Math.max(this.player.damageBoostMultiplier, 1.35);
       this.player.damageBoostTimer = Math.max(this.player.damageBoostTimer, 5.0);
-      const dmg = Math.max(12, Math.round(calculateAttackDamage(this.player, 1.55, true)));
-      for (const dir of [-1, 1]) {
+      const dmg = Math.max(11, Math.round(this.getPlayerAttackDamage(1.05, true)));
+      for (const [idx, vxDir] of ([-1, -0.5, 0.5, 1] as const).entries()) {
         this.projectiles.push({
-          id: `ge_${this.simTime}_${dir}`,
+          id: `ge_lotus_${this.simTime}_${idx}`,
           x: this.player.x + 8,
-          y: this.player.y + 12,
-          vx: dir * 270,
-          vy: 0,
+          y: this.player.y + 10,
+          vx: vxDir * 280,
+          vy: -65,
           radius: 10,
           damage: dmg,
           fromPlayer: true,
           color: '#facc15',
-          life: 0.9,
-          kind: 'slash_wave',
+          life: 1.5,
+          kind: 'life_lotus',
+          homingStrength: 4.0,
         });
       }
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, `GOLD EXPERIENCE! +${heal} HP`, '#fde047');
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, `GOLD EXPERIENCE! +${heal} HP · LIFE LOTUS`, '#fde047');
     } else if (standId === 'king_crimson') {
-      this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.85);
-      const target = this.findNearestStandTarget(chunks, 360);
+      this.player.invulnTimer = Math.max(this.player.invulnTimer, 1.0);
+      this.speedLineTimer = 0.65;
+      const target = this.findNearestStandTarget(chunks, 380);
+      const dmg = Math.max(22, Math.round(this.getPlayerAttackDamage(3.5, true)));
       if (target) {
         this.player.x = Math.max(24, target.x + (this.player.facing === 1 ? target.w + 8 : -24));
-        const dmg = Math.max(20, Math.round(calculateAttackDamage(this.player, 3.2, true)));
-        this.applyDirectStandHit(target, dmg, this.player.facing * 140, 0.9, `EPITAPH CHOP! ${dmg}`, '#f43f5e');
+        this.applyDirectStandHit(target, dmg, this.player.facing * 150, 1.1, `EPITAPH CHOP! ${dmg}`, '#f43f5e');
       } else {
         this.player.x += this.player.facing * 95;
-        this.resolveMeleeHits(chunks, 2.4, true);
+        this.resolveMeleeHits(chunks, 2.6, true);
       }
-      this.spawnBurst(this.player.x + 8, this.player.y + 12, 24, '#e11d48');
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'KING CRIMSON!', '#fb7185');
+      this.projectiles.push({
+        id: `kc_slash_${this.simTime}`,
+        x: this.player.x + (this.player.facing === 1 ? 18 : -4),
+        y: this.player.y + 10,
+        vx: this.player.facing * 390,
+        vy: 0,
+        radius: 14,
+        damage: Math.round(dmg * 0.55),
+        fromPlayer: true,
+        color: '#f43f5e',
+        life: 0.6,
+        kind: 'void_cut_slash',
+        hitTargetIds: [],
+      });
+      this.spawnBurst(this.player.x + 8, this.player.y + 12, 26, '#e11d48');
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'KING CRIMSON · TIME ERASED!', '#fb7185');
     } else if (standId === 'silver_chariot') {
-      const dmg = Math.max(7, Math.round(calculateAttackDamage(this.player, 0.72, true)));
-      for (const vy of [-70, -35, 0, 35, 70]) {
+      this.spawnAfterimage('#e2e8f0');
+      const dmg = Math.max(8, Math.round(this.getPlayerAttackDamage(0.72, true)));
+      for (const vy of [-90, -60, -30, 0, 30, 60, 90]) {
         this.projectiles.push({
           id: `sc_${this.simTime}_${vy}`,
           x: this.player.x + (this.player.facing === 1 ? 18 : -4),
           y: this.player.y + 12,
-          vx: this.player.facing * 420,
+          vx: this.player.facing * 455,
           vy,
-          radius: 6,
+          radius: 7,
           damage: dmg,
           fromPlayer: true,
           color: '#e2e8f0',
-          life: 0.75,
+          life: 0.78,
           kind: 'slash_wave',
+          hitTargetIds: [],
         });
       }
-      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'HORA HORA HORA!', '#e2e8f0');
+      this.spawnFloatingText(this.player.x + 8, this.player.y - 16, 'HORA HORA HORA · 7-BLADE FAN!', '#e2e8f0');
     }
   }
 
@@ -4842,6 +5579,16 @@ export class BasteraGameEngine {
     this.isekaiKillsDone += 1;
     this.tryRollOrbDrop(enemy.x + enemy.w / 2, enemy.y);
     this.spawnFloatingText(enemy.x + enemy.w / 2, enemy.y - 12, `+${goldEarned}G`, '#fbbf24');
+    if (this.realm === 'raider_dungeon') {
+      const stones = Math.max(1, enemy.raiderFloor ?? 1);
+      this.player.magicStones = (this.player.magicStones ?? 0) + stones;
+      this.spawnFloatingText(
+        enemy.x + enemy.w / 2,
+        enemy.y - 24,
+        `+${stones} MAGIC STONE${stones > 1 ? 'S' : ''}`,
+        '#22d3ee',
+      );
+    }
 
     if (enemy.sideQuestId) {
       const quest = SIDE_QUESTS.find((q) => q.id === enemy.sideQuestId);
@@ -4935,10 +5682,10 @@ export class BasteraGameEngine {
       const cast = createDemonKingPurpleFlameCast(dk, dk.castIndex, this.player.x, FLOOR_Y);
       this.purpleFlameZones.push(...cast.zones);
       this.projectiles.push(...cast.projectiles);
-      this.activeCastBanner = `${cast.skillBanner} (12% RAGE!)`;
+      this.activeCastBanner = `${cast.skillName} (12% RAGE!)`;
       this.activeCastBannerTimer = 1.9;
       gameAudio.playSkill('candlefire_wave');
-      this.spawnFloatingText(dk.x + dk.w / 2, dk.y - 24, `${cast.skillBanner}!`, '#e879f9');
+      this.spawnFloatingText(dk.x + dk.w / 2, dk.y - 24, `${cast.skillName}!`, '#e879f9');
     }
 
     if (dk.hp <= 0) {
@@ -6305,7 +7052,7 @@ export class BasteraGameEngine {
           life: 2.3,
           maxLife: 2.3,
           damage: isIchor ? 16 : 19,
-          kind: isIchor ? 'eldritch_ichor_pool' : 'eldritch_bone_spurs',
+          kind: isIchor ? 'eldritch_ichor_geyser' : 'eldritch_bone_spire',
           hasHit: false,
         });
       }
@@ -6415,7 +7162,7 @@ export class BasteraGameEngine {
               fromPlayer: false,
               color: isEldritch ? '#991b1b' : '#e879f9',
               life: 1.8,
-              kind: isEldritch ? 'eldritch_ichor' : 'purple_flame',
+              kind: isEldritch ? 'fireball' : 'purple_flame',
             });
           });
           this.purpleFlameZones.push({
@@ -6962,6 +7709,24 @@ export class BasteraGameEngine {
         }
       }
 
+      if (pr.fromPlayer && pr.homingStrength) {
+        const nearest = this.findNearestStandTarget(chunks, 420);
+        if (nearest) {
+          const tx = nearest.x + nearest.w / 2;
+          const ty = nearest.y + nearest.h / 2;
+          const dx = tx - pr.x;
+          const dy = ty - pr.y;
+          const dist = Math.max(1, Math.hypot(dx, dy));
+          const maxSpd = Math.max(220, Math.hypot(pr.vx, pr.vy));
+          pr.vx += (dx / dist) * pr.homingStrength * 165 * dt;
+          pr.vy += (dy / dist) * pr.homingStrength * 165 * dt;
+          const curSpd = Math.hypot(pr.vx, pr.vy);
+          if (curSpd > maxSpd * 1.15) {
+            pr.vx = (pr.vx / curSpd) * maxSpd;
+            pr.vy = (pr.vy / curSpd) * maxSpd;
+          }
+        }
+      }
       if (!pr.fromPlayer && pr.homingStrength) {
         const pCx = this.player.x + this.player.w / 2;
         const pCy = this.player.y + this.player.h / 2;
@@ -6997,6 +7762,17 @@ export class BasteraGameEngine {
 
       if (pr.fromPlayer) {
         const isBoomerang = Boolean(pr.kind === 'gyro_ball' && pr.boomerangAge !== undefined);
+        const isPiercing =
+          isBoomerang ||
+          pr.kind === 'gun_energy_ray' ||
+          Boolean(
+            pr.hitTargetIds &&
+              (pr.kind === 'excalibur_beam' ||
+                pr.kind === 'star_finger_beam' ||
+                pr.kind === 'void_cut_slash' ||
+                pr.kind === 'slash_wave' ||
+                pr.kind === 'gun_bolt'),
+          );
         const kbMag = isBoomerang ? 260 : 90;
         const alreadyHit = pr.hitTargetIds;
         let hit = false;
@@ -7007,20 +7783,21 @@ export class BasteraGameEngine {
             if (rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, en.x, en.y, en.w, en.h)) {
               alreadyHit?.push(en.id);
               const res = applyDamageToEnemy(en, pr.damage, (Math.sign(pr.vx) || this.player.facing) * kbMag);
+              if (pr.appliesFrost) en.statusFrostTimer = Math.max(en.statusFrostTimer ?? 0, 2.5);
               this.spawnFloatingText(en.x + 8, en.y - 4, `${pr.damage}`, isBoomerang ? '#4ade80' : '#fb923c');
               this.spawnBurst(pr.x, pr.y, 8, pr.color);
               if (res.killed) this.onEnemyKilled(en);
               hit = true;
-              if (!isBoomerang) break;
+              if (!isPiercing) break;
             }
           }
-          if ((!hit || isBoomerang) && ch.boss && !ch.boss.defeated && canPlayerEngageBoss(this.worldRole)) {
+          if ((!hit || isPiercing) && ch.boss && !ch.boss.defeated && canPlayerEngageBoss(this.worldRole)) {
             const b = ch.boss;
             const bKey = `boss_${b.def.index}`;
             if (!alreadyHit?.includes(bKey) && rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, b.x, b.y, b.w, b.h)) {
               alreadyHit?.push(bKey);
               const res = applyDamageToBoss(b, pr.damage, (Math.sign(pr.vx) || this.player.facing) * (isBoomerang ? 140 : 50));
-              if (isBoomerang) {
+              if (isBoomerang || isPiercing) {
                 this.bossCritCount += 1;
               }
               this.spawnFloatingText(b.x + 12, b.y - 6, `${pr.damage}`, isBoomerang ? '#4ade80' : '#fb923c');
@@ -7030,21 +7807,22 @@ export class BasteraGameEngine {
             }
           }
         }
-        if (!hit || isBoomerang) {
+        if (!hit || isPiercing) {
           for (const en of this.isekaiEnemies) {
             if (en.state === 'ko' || alreadyHit?.includes(en.id)) continue;
             if (rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, en.x, en.y, en.w, en.h)) {
               alreadyHit?.push(en.id);
               const res = applyDamageToEnemy(en, pr.damage, (Math.sign(pr.vx) || this.player.facing) * kbMag);
+              if (pr.appliesFrost) en.statusFrostTimer = Math.max(en.statusFrostTimer ?? 0, 2.5);
               this.spawnFloatingText(en.x + 8, en.y - 4, `${pr.damage}`, isBoomerang ? '#4ade80' : '#fb923c');
               this.spawnBurst(pr.x, pr.y, 8, pr.color);
               if (res.killed) this.onIsekaiEnemyKilled(en);
               hit = true;
-              if (!isBoomerang) break;
+              if (!isPiercing) break;
             }
           }
         }
-        if (!hit || isBoomerang) {
+        if (!hit || isPiercing) {
           for (const dk of this.demonKings) {
             if (dk.defeated || dk.hp <= 0 || dk.index !== this.activeDemonKingStage || alreadyHit?.includes(dk.id)) continue;
             if (rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, dk.x, dk.y, dk.w, dk.h)) {
@@ -7052,11 +7830,11 @@ export class BasteraGameEngine {
               const dkDmg = dk.windVulnerable ? Math.round(pr.damage * (1 + WIND_ORB_DAMAGE_BONUS)) : pr.damage;
               this.damageDemonKing(dk, dkDmg, isBoomerang ? (Math.sign(pr.vx) || 1) * 110 : 0);
               hit = true;
-              if (!isBoomerang) break;
+              if (!isPiercing) break;
             }
           }
         }
-        if ((!hit || isBoomerang) && this.realm === 'isekai_town' && this.townRaid && this.townRaid.hp > 0) {
+        if ((!hit || isPiercing) && this.realm === 'isekai_town' && this.townRaid && this.townRaid.hp > 0) {
           const raid = this.townRaid;
           const rKey = `raid_${raid.raiderId}`;
           if (!alreadyHit?.includes(rKey) && rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, raid.x, raid.y, raid.w, raid.h)) {
@@ -7071,7 +7849,7 @@ export class BasteraGameEngine {
             hit = true;
           }
         }
-        if ((!hit || isBoomerang) && this.realm === 'dueling_arena' && this.arenaDuel && this.arenaDuel.hp > 0) {
+        if ((!hit || isPiercing) && this.realm === 'dueling_arena' && this.arenaDuel && this.arenaDuel.hp > 0) {
           const duel = this.arenaDuel;
           const aKey = `arena_${duel.challengerId}`;
           if (!alreadyHit?.includes(aKey) && rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, duel.x, duel.y, duel.w, duel.h)) {
@@ -7094,7 +7872,7 @@ export class BasteraGameEngine {
             hit = true;
           }
         }
-        if ((!hit || isBoomerang) && this.realm === 'raider_dungeon' && this.raiderDemonicBoss && this.raiderDemonicBoss.hp > 0) {
+        if ((!hit || isPiercing) && this.realm === 'raider_dungeon' && this.raiderDemonicBoss && this.raiderDemonicBoss.hp > 0) {
           const rb = this.raiderDemonicBoss;
           const rbKey = `raider_boss_${rb.dungeonId}`;
           if (!alreadyHit?.includes(rbKey) && rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, rb.x, rb.y, rb.w, rb.h)) {
@@ -7109,13 +7887,29 @@ export class BasteraGameEngine {
           }
         }
         if (hit) {
-          gameAudio.playHit(isBoomerang);
-          if (pr.id.startsWith('kq_')) {
+          gameAudio.playHit(isBoomerang || isPiercing);
+          if (pr.kind === 'gun_aoe_orb') {
+            this.applyGunAoeBlast(
+              pr.x,
+              pr.y,
+              115,
+              Math.max(8, Math.round(pr.damage * 0.75)),
+              pr.color,
+              pr.secondaryColor,
+              pr.appliesFrost,
+            );
+          } else if (pr.kind === 'sheer_heart_attack') {
+            this.spawnBurst(pr.x, pr.y, 28, '#facc15');
+            this.spawnFloatingText(pr.x, pr.y - 16, 'SHEER HEART ATTACK!', '#fde047');
+            this.trauma = Math.min(1, this.trauma + 0.42);
+          } else if (pr.id.startsWith('kq_')) {
             this.spawnBurst(pr.x, pr.y, 26, '#f472b6');
             this.spawnFloatingText(pr.x, pr.y - 14, 'PRIMARY BOMB!', '#f9a8d4');
             this.trauma = Math.min(1, this.trauma + 0.35);
+          } else if (pr.kind === 'life_lotus') {
+            this.spawnBurst(pr.x, pr.y, 14, '#86efac');
           }
-          if (!isBoomerang) {
+          if (!isPiercing) {
             this.projectiles.splice(i, 1);
           }
         }
@@ -7429,6 +8223,7 @@ export class BasteraGameEngine {
         drawRaiderGuildInterior(ctx, renderCamX, this.simTime, this.raiderRank, this.labelCtx);
       } else if (this.realm === 'raider_dungeon') {
         const activeRd = this.activeRaiderDungeonId ? getRaiderDungeonById(this.activeRaiderDungeonId) : null;
+        const stairsOpen = this.isekaiEnemies.length === 0 && (!this.raiderDemonicBoss || this.raiderDemonicBoss.hp <= 0);
         drawRaiderDungeonBackdrop(
           ctx,
           renderCamX,
@@ -7436,6 +8231,7 @@ export class BasteraGameEngine {
           activeRd?.design ?? 'sunken_crypt',
           this.activeRaiderFloor,
           activeRd?.floors ?? 3,
+          stairsOpen,
           this.labelCtx,
         );
       }
@@ -7618,6 +8414,11 @@ export class BasteraGameEngine {
       (this.player.dinoFormTimer ?? 0) > 0,
       this.player.equippedStand ?? 'star_platinum',
       (this.player.whiteAuraTimer ?? 0) > 0,
+      (this.player.weaponComboActiveTimer ?? 0) > 0,
+      this.isPlayerUsingGun() ? 'gun' : 'sword',
+      this.player.equippedGun ?? null,
+      (this.player.gunSpeedBoostTimer ?? 0) > 0,
+      (this.player.gunComboActiveTimer ?? 0) > 0,
     );
 
     if ((this.player.standGuardTimer ?? 0) > 0) {
@@ -8037,6 +8838,16 @@ export class BasteraGameEngine {
       (this.player.whiteAuraCooldown ?? 0).toFixed(1),
       (this.player.standGuardTimer ?? 0).toFixed(1),
       (this.player.standGuardCooldown ?? 0).toFixed(1),
+      (this.player.weaponComboCooldown ?? 0).toFixed(1),
+      this.player.weaponMode ?? 'sword',
+      this.player.equippedGun ?? 'none',
+      (this.player.unlockedGuns ?? []).join(','),
+      this.player.magicStones ?? 0,
+      (this.player.gunComboCooldown ?? 0).toFixed(1),
+      (this.player.gunDashRayCooldown ?? 0).toFixed(1),
+      (this.player.gunSpeedBoostTimer ?? 0).toFixed(1),
+      isGunAllowedInRealm(this.realm) ? '1' : '0',
+      (this.player.auraSkillBonus ?? 0).toFixed(1),
       this.starPlatinumTimer > 0 ? '1' : '0',
       this.player.starStones ?? 0,
       this.player.equippedStand ?? 'star_platinum',
@@ -8166,6 +8977,18 @@ export class BasteraGameEngine {
       whiteAuraCooldown: Number((this.player.whiteAuraCooldown ?? 0).toFixed(2)),
       standGuardSeconds: Number((this.player.standGuardTimer ?? 0).toFixed(2)),
       standGuardCooldown: Number((this.player.standGuardCooldown ?? 0).toFixed(2)),
+      weaponComboCooldown: Number((this.player.weaponComboCooldown ?? 0).toFixed(2)),
+      weaponComboActive: (this.player.weaponComboActiveTimer ?? 0) > 0,
+      weaponMode: this.isPlayerUsingGun() ? 'gun' : 'sword',
+      equippedGun: this.player.equippedGun ?? null,
+      unlockedGuns: [...(this.player.unlockedGuns ?? [])],
+      magicStones: this.player.magicStones ?? 0,
+      gunComboCooldown: Number((this.player.gunComboCooldown ?? 0).toFixed(2)),
+      gunComboActive: (this.player.gunComboActiveTimer ?? 0) > 0,
+      gunDashRayCooldown: Number((this.player.gunDashRayCooldown ?? 0).toFixed(2)),
+      gunSpeedBoostSeconds: Number((this.player.gunSpeedBoostTimer ?? 0).toFixed(2)),
+      gunsAllowedInRealm: isGunAllowedInRealm(this.realm),
+      auraSkillBonus: Number((this.player.auraSkillBonus ?? 0).toFixed(2)),
       starPlatinumActive: this.starPlatinumTimer > 0,
       starStones: this.player.starStones ?? 0,
       equippedStand: this.player.equippedStand ?? 'star_platinum',

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { SKILLS, WEAPONS } from '../game/data';
-import { DEFAULT_WARRIOR_CUSTOMIZATION } from '../game/rules';
+import { DEFAULT_WARRIOR_CUSTOMIZATION, getWeaponComboPower } from '../game/rules';
 import type {
   HudSnapshot,
   SkillId,
@@ -351,6 +351,9 @@ export const SanctuaryModal: React.FC<SanctuaryModalProps> = ({
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-sm text-amber-100">{w.name}</span>
+                            <span className="px-1 py-0.5 border border-amber-400/50 bg-black/50 font-pixel-mono text-[9px] text-amber-200 uppercase">
+                              {w.rarity}
+                            </span>
                             <span className="font-pixel-mono text-[10px] text-amber-400">
                               · DMG {w.damage}{isOp ? ` (x${w.damageMultiplier}!)` : ''}
                             </span>
@@ -361,6 +364,9 @@ export const SanctuaryModal: React.FC<SanctuaryModalProps> = ({
                             )}
                           </div>
                           <p className="text-xs text-amber-100/80 mt-0.5">{w.description}</p>
+                          <p className="font-pixel-mono text-[10px] text-yellow-300/90 mt-0.5">
+                            2x Slash ({getWeaponComboPower(wid).multiplier}× · 1.8s CD): {w.comboFinisherName}
+                          </p>
                         </div>
                       </div>
                       <button
