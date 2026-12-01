@@ -37,6 +37,10 @@ interface GameHudProps {
   onUseOrb: (orbId: OrbId) => void;
   onAscendRaiderStairs: () => void;
   onStartElfBanquet: () => void;
+  onSleepAtCampfire?: () => void;
+  onOpenEnemyCountryShop?: () => void;
+  onStartEnemyColosseumDuel?: () => void;
+  onAdvanceExpeditionBiome?: () => void;
   onDash: () => void;
   onCycleWeapon: () => void;
   onSwitchWeaponMode: () => void;
@@ -89,6 +93,10 @@ export const GameHud: React.FC<GameHudProps> = ({
   onUseOrb,
   onAscendRaiderStairs,
   onStartElfBanquet,
+  onSleepAtCampfire,
+  onOpenEnemyCountryShop,
+  onStartEnemyColosseumDuel,
+  onAdvanceExpeditionBiome,
   onDash,
   onCycleWeapon,
   onSwitchWeaponMode,
@@ -319,9 +327,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                       e.currentTarget.blur();
                       onOpenRaiderGuild();
                     }}
-                    className="px-2 py-0.5 bg-[#4c1d95]/95 hover:bg-[#5b21b6] border border-purple-300 font-pixel-mono text-[8px] sm:text-[9px] font-bold text-purple-50 cursor-pointer whitespace-nowrap"
+                    className="px-2 py-0.5 bg-[#0e3447]/95 hover:bg-[#134660] border border-cyan-300 font-pixel-mono text-[8px] sm:text-[9px] font-bold text-cyan-50 cursor-pointer whitespace-nowrap"
                   >
-                    108 RAIDER DUNGEONS ({hud.raiderRank})
+                    PG3D GUN ARMORY ({hud.unlockedGuns.length})
                   </button>
                 )}
                 {hud.realm === 'isekai_potion_shop' && (
@@ -403,9 +411,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                       e.currentTarget.blur();
                       onOpenRaiderGuild();
                     }}
-                    className="px-2 py-0.5 bg-[#4c1d95]/95 hover:bg-[#5b21b6] border border-purple-300 font-pixel-mono text-[8px] sm:text-[9px] font-bold text-purple-50 cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-2 py-0.5 bg-[#0e3447]/95 hover:bg-[#134660] border border-cyan-300 font-pixel-mono text-[8px] sm:text-[9px] font-bold text-cyan-50 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    RAIDER GUILD
+                    PG3D GUN GUILD
                   </button>
                 )}
                 {nearElfHerald && (
@@ -451,6 +459,38 @@ export const GameHud: React.FC<GameHudProps> = ({
                     ⚔ JJK DUEL
                   </button>
                 )}
+                {hud.realm === 'enemy_colosseum' && onOpenEnemyCountryShop && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    data-testid="hud-open-enemy-shop-btn"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onOpenEnemyCountryShop();
+                    }}
+                    className="px-2 py-0.5 bg-[#7f1d1d]/95 hover:bg-[#991b1b] border border-amber-300 font-pixel-mono text-[8px] sm:text-[9px] font-bold text-amber-50 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    SPECIAL GUNS BAZAAR
+                  </button>
+                )}
+                {hud.realm === 'enemy_colosseum' &&
+                  hud.enemyColosseumHud &&
+                  !hud.enemyColosseumHud.duelStarted &&
+                  !hud.enemyColosseumHud.defeated &&
+                  onStartEnemyColosseumDuel && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      data-testid="hud-start-enemy-duel-btn"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onStartEnemyColosseumDuel();
+                      }}
+                      className="px-2 py-0.5 bg-rose-900/95 hover:bg-rose-800 border border-rose-300 font-pixel-mono text-[8px] sm:text-[9px] font-bold text-rose-50 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      ⚔ CHALLENGE VARKAS
+                    </button>
+                  )}
               </div>
 
               {hud.acceptedMissionId &&
@@ -1159,16 +1199,235 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          {/* 4x SMALLER Quest Accept / Secret Discovery Toast */}
+          {/* Grand Expedition 3-Biome / Companion / Puzzle / Fire Camp HUD */}
+          {hud.realm.startsWith('expedition_') && hud.expedition && (
+            <div
+              data-testid="expedition-hud"
+              className="pointer-events-auto bg-[#140e09]/95 border-2 border-amber-400 px-2.5 py-1.5 min-w-[235px] max-w-[360px] shadow-[0_6px_18px_rgba(245,158,11,0.35)]"
+            >
+              <div className="flex items-center justify-between gap-2 text-[9px] sm:text-[10px] font-pixel-mono">
+                <span className="text-amber-300 font-bold truncate">
+                  EXPEDITION {hud.expedition.biomeIndex + 1}/3 · {hud.expedition.biomeName}
+                </span>
+                <span className="text-pink-300 font-bold shrink-0 tabular-nums">
+                  ♛ {hud.expedition.princessesRescued}/3
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[8.5px] font-pixel-mono text-amber-100 mt-0.5 tabular-nums">
+                <span className="truncate">
+                  Puzzle: <strong className={hud.expedition.puzzleSolved ? 'text-emerald-300' : 'text-yellow-300'}>{hud.expedition.puzzleProgress}</strong>
+                </span>
+                <span className="text-cyan-300 shrink-0">
+                  Mysteries: {hud.expedition.mysteriesFound}/{hud.expedition.totalMysteries}
+                </span>
+              </div>
+
+              {/* Companion Status + Female-Only Romance Hearts */}
+              <div className="mt-1 pt-1 border-t border-amber-500/30">
+                <div className="flex items-center justify-between gap-2 text-[8.5px] font-pixel-mono tabular-nums">
+                  <span className="text-sky-200 font-bold truncate">
+                    {hud.expedition.companionName}
+                    {hud.expedition.companionGender === 'female' && hud.expedition.romanceStage > 0
+                      ? ` ♥${hud.expedition.romanceStage}`
+                      : ''}
+                  </span>
+                  {hud.expedition.companionDead ? (
+                    <span className="text-rose-300 font-bold shrink-0">
+                      KO · Revives {hud.expedition.companionRespawnSeconds}s
+                    </span>
+                  ) : (
+                    <span className="text-emerald-300 shrink-0">
+                      {hud.expedition.companionHp}/{hud.expedition.companionMaxHp}
+                    </span>
+                  )}
+                </div>
+                {!hud.expedition.companionDead && (
+                  <div className="w-full h-1.5 bg-[#261a12] border border-sky-400/50 mt-0.5">
+                    <div
+                      className="h-full bg-sky-400 transition-[width] duration-150"
+                      style={{
+                        width: `${Math.max(0, (hud.expedition.companionHp / Math.max(1, hud.expedition.companionMaxHp)) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Actions: Campfire Sleep / Next Biome Gate */}
+              {(hud.expedition.campfireDeployed || hud.expedition.princessRescuedInBiome) && (
+                <div className="mt-1.5 flex items-center flex-wrap gap-1">
+                  {hud.expedition.campfireDeployed && onSleepAtCampfire && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      data-testid="expedition-sleep-camp-btn"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onSleepAtCampfire();
+                      }}
+                      className={`px-2 py-0.5 border font-pixel-mono text-[8.5px] font-bold cursor-pointer whitespace-nowrap ${
+                        hud.expedition.canSleepAtCamp
+                          ? 'bg-amber-700 hover:bg-amber-600 border-yellow-200 text-white'
+                          : 'bg-[#2a190d] hover:bg-[#3b2313] border-amber-400/80 text-amber-100'
+                      }`}
+                    >
+                      🔥 Sleep at Fire Camp
+                    </button>
+                  )}
+                  {hud.expedition.princessRescuedInBiome &&
+                    hud.expedition.biomeIndex < 2 &&
+                    onAdvanceExpeditionBiome && (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        data-testid="expedition-next-biome-btn"
+                        onClick={(e) => {
+                          e.currentTarget.blur();
+                          onAdvanceExpeditionBiome();
+                        }}
+                        className="px-2 py-0.5 bg-emerald-800 hover:bg-emerald-700 border border-emerald-300 font-pixel-mono text-[8.5px] font-bold text-white cursor-pointer whitespace-nowrap"
+                      >
+                        Next Biome ▶
+                      </button>
+                    )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Enemy Country Colosseum Hostile Crowd & General Varkas Duel HUD */}
+          {hud.realm === 'enemy_colosseum' && hud.enemyColosseumHud && (
+            <div
+              data-testid="enemy-colosseum-hud"
+              className="pointer-events-auto bg-[#21090e]/95 border-2 border-rose-400 px-3 py-1.5 min-w-[245px] max-w-[380px] shadow-[0_6px_18px_rgba(225,29,72,0.45)]"
+            >
+              <div
+                data-testid="enemy-colosseum-insult-banner"
+                className="px-1.5 py-0.5 bg-[#3b0a15] border border-rose-500/60 font-pixel-mono text-[8.5px] text-rose-200 text-center leading-tight"
+              >
+                {hud.enemyColosseumHud.arrivalInsult}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[9px] sm:text-[10px] font-pixel-mono mt-1 tabular-nums">
+                <span className="text-amber-200 font-bold truncate">
+                  ⚔ {hud.enemyColosseumHud.bossName} ({hud.enemyColosseumHud.bossTitle})
+                </span>
+                <span className="text-rose-200 font-bold shrink-0">
+                  {hud.enemyColosseumHud.defeated
+                    ? 'DEFEATED'
+                    : `${hud.enemyColosseumHud.hp}/${hud.enemyColosseumHud.maxHp}`}
+                </span>
+              </div>
+              <div className="w-full h-2 bg-[#330d18] border border-rose-400/65 mt-0.5">
+                <div
+                  className="h-full bg-rose-500 transition-[width] duration-150"
+                  style={{
+                    width: `${Math.max(0, (hud.enemyColosseumHud.hp / Math.max(1, hud.enemyColosseumHud.maxHp)) * 100)}%`,
+                  }}
+                />
+              </div>
+              {hud.enemyColosseumHud.activeSkillBanner && (
+                <div className="mt-1 px-1.5 py-0.5 bg-[#3b0a1c] border border-amber-300 text-center font-pixel-mono text-[8.5px] font-bold text-yellow-200">
+                  {hud.enemyColosseumHud.activeSkillBanner}
+                </div>
+              )}
+              <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                {onOpenEnemyCountryShop && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    data-testid="colosseum-bazaar-btn"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onOpenEnemyCountryShop();
+                    }}
+                    className="px-2 py-0.5 bg-[#78350f] hover:bg-[#92400e] border border-amber-300 font-pixel-mono text-[8.5px] font-bold text-amber-50 cursor-pointer whitespace-nowrap"
+                  >
+                    12 Special Guns Bazaar
+                  </button>
+                )}
+                {!hud.enemyColosseumHud.duelStarted &&
+                  !hud.enemyColosseumHud.defeated &&
+                  onStartEnemyColosseumDuel && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      data-testid="colosseum-challenge-btn"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onStartEnemyColosseumDuel();
+                      }}
+                      className="px-2 py-0.5 bg-rose-800 hover:bg-rose-700 border border-rose-300 font-pixel-mono text-[8.5px] font-bold text-white cursor-pointer whitespace-nowrap"
+                    >
+                      Begin Duel ▶
+                    </button>
+                  )}
+              </div>
+            </div>
+          )}
+
+          {/* In-Flow Upper-Center Dialogue Bubble (NEVER overlaps Expedition/Colosseum HUD or bottom combat buttons!) */}
+          {hud.dialogue && (
+            <div
+              data-testid="hud-dialogue-slot"
+              className="pointer-events-none flex justify-center w-[245px] sm:w-[340px]"
+            >
+              <button
+                type="button"
+                data-testid="hud-dialogue-box"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onAdvanceDialogue();
+                }}
+                aria-label="Advance Dialogue"
+                className="pointer-events-auto flex items-start gap-1.5 w-full bg-black/95 border-2 border-white px-2.5 py-1.5 text-left shadow-[0_3px_0_rgba(0,0,0,0.85)] cursor-pointer"
+              >
+                {hud.dialogue.portraitKind === 'warrior' ? (
+                  <PixelWarriorPortrait
+                    weaponId={hud.equippedWeapon}
+                    customization={hud.customization}
+                    size={24}
+                  />
+                ) : hud.dialogue.portraitKind === 'boss' && hud.activeBoss ? (
+                  <PixelBossPortrait bossIndex={hud.activeBoss.index} expression="smirk" size={24} />
+                ) : (
+                  <div
+                    className="w-6 h-6 shrink-0 border border-white/60 flex items-center justify-center font-pixel-mono text-[9px] font-bold text-black mt-0.5"
+                    style={{ backgroundColor: hud.dialogue.portraitColor }}
+                  >
+                    {hud.dialogue.portraitKind === 'boss'
+                      ? '★'
+                      : hud.dialogue.portraitKind === 'throne'
+                        ? '♛'
+                        : hud.dialogue.portraitKind === 'secret'
+                          ? '✦'
+                          : '⚔'}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1 text-[8px] sm:text-[9px] font-pixel-mono text-amber-300 leading-none mb-0.5">
+                    <span className="truncate">* {hud.dialogue.speaker}</span>
+                    <span className="text-white/60 shrink-0">[Tap/F]</span>
+                  </div>
+                  <p className="font-pixel-mono text-[9px] sm:text-[10px] leading-tight text-white">
+                    * {currentLine}
+                  </p>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {/* Quest Accept / Secret Discovery Toast */}
           {hud.secretCaption && (
             <div
               data-testid="secret-discovery-caption"
-              className="relative bg-[#1b0b07]/94 border border-amber-300 px-1.5 py-0.5 text-center shadow-[0_2px_8px_rgba(251,146,60,0.35)] max-w-[148px] sm:max-w-[190px] pointer-events-none"
+              className="relative bg-[#1b0b07]/94 border border-amber-300 px-2.5 py-1 text-center shadow-[0_2px_8px_rgba(251,146,60,0.35)] max-w-[235px] sm:max-w-[330px] pointer-events-none"
             >
-              <div className="font-pixel-mono text-[8px] sm:text-[9px] font-bold tracking-wide text-amber-300 truncate leading-tight">
+              <div className="font-pixel-mono text-[8.5px] sm:text-[9.5px] font-bold tracking-wide text-amber-300 truncate leading-tight">
                 ✦ {hud.secretCaption.title}
               </div>
-              <div className="font-pixel-mono text-[7px] sm:text-[8px] text-amber-100 leading-tight line-clamp-2">
+              <div className="font-pixel-mono text-[7.5px] sm:text-[8.5px] text-amber-100 leading-tight line-clamp-2">
                 {hud.secretCaption.detail}
               </div>
             </div>
@@ -1343,56 +1602,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       </div>
 
-      {/* Upper-Center Independent Dialogue Bubble (NEVER overlaps bottom Slash / Ability buttons!) */}
-      {hud.dialogue && (
-        <div
-          data-testid="hud-dialogue-slot"
-          className="fixed top-9 sm:top-12 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex justify-center w-[225px] sm:w-[295px]"
-        >
-          <button
-            type="button"
-            data-testid="hud-dialogue-box"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onAdvanceDialogue();
-            }}
-            aria-label="Advance Dialogue"
-            className="pointer-events-auto flex items-start gap-1.5 w-full bg-black/95 border-2 border-white px-2 py-1 text-left shadow-[0_3px_0_rgba(0,0,0,0.85)] cursor-pointer"
-          >
-            {hud.dialogue.portraitKind === 'warrior' ? (
-              <PixelWarriorPortrait
-                weaponId={hud.equippedWeapon}
-                customization={hud.customization}
-                size={24}
-              />
-            ) : hud.dialogue.portraitKind === 'boss' && hud.activeBoss ? (
-              <PixelBossPortrait bossIndex={hud.activeBoss.index} expression="smirk" size={24} />
-            ) : (
-              <div
-                className="w-6 h-6 shrink-0 border border-white/60 flex items-center justify-center font-pixel-mono text-[9px] font-bold text-black mt-0.5"
-                style={{ backgroundColor: hud.dialogue.portraitColor }}
-              >
-                {hud.dialogue.portraitKind === 'boss'
-                  ? '★'
-                  : hud.dialogue.portraitKind === 'throne'
-                    ? '♛'
-                    : hud.dialogue.portraitKind === 'secret'
-                      ? '✦'
-                      : '⚔'}
-              </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-1 text-[8px] sm:text-[9px] font-pixel-mono text-amber-300 leading-none mb-0.5">
-                <span className="truncate">* {hud.dialogue.speaker}</span>
-                <span className="text-white/60 shrink-0">[Tap/F]</span>
-              </div>
-              <p className="font-pixel-mono text-[9px] sm:text-[10px] leading-tight text-white">
-                * {currentLine}
-              </p>
-            </div>
-          </button>
-        </div>
-      )}
+      {/* Top-Center dialogue now renders inline above inside the Top-Center HUD column */}
 
       {/* Transient World / Loot / Multiplayer Announcement */}
       <div className="flex flex-col items-center gap-0.5 my-auto pointer-events-none">

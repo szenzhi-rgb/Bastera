@@ -3048,7 +3048,7 @@ function paintPg3dGunBody(ctx: CanvasRenderingContext2D, gunId: GunId): void {
     px(ctx, 12, 12, 4, 2, a);
     px(ctx, 27, 17, 4, 5, a);
     px(ctx, 5, 24, 6, 9, p);
-  } else {
+  } else if (gunId === 'quantum_ultimatum') {
     // quantum_ultimatum: Heavy blocky prismatic violet-gold-cyan Ultimatum cannon
     px(ctx, 2, 12, 29, 16, '#09060b');
     px(ctx, 3, 13, 27, 14, '#2e1065');
@@ -3059,6 +3059,130 @@ function paintPg3dGunBody(ctx: CanvasRenderingContext2D, gunId: GunId): void {
     px(ctx, 28, 15, 3, 9, '#ffffff');
     px(ctx, 6, 27, 7, 7, p);
     px(ctx, 16, 27, 6, 6, s);
+  } else if (gunId === 'pg3d_singularity_cube') {
+    // Top-left hovering cube device on U-frame with glowing cyan grid core
+    px(ctx, 6, 22, 20, 6, '#09060b');
+    px(ctx, 8, 24, 16, 4, '#334155');
+    px(ctx, 11, 28, 10, 6, '#1e293b');
+    px(ctx, 8, 7, 16, 15, '#09060b');
+    px(ctx, 9, 8, 14, 13, '#334155');
+    px(ctx, 11, 10, 10, 9, '#0f172a');
+    px(ctx, 13, 12, 6, 5, p);
+    px(ctx, 15, 13, 2, 3, a);
+  } else if (gunId === 'pg3d_cyber_plasma_rifle') {
+    // Sleek dark-blue rifle with glowing cyan core stripes
+    px(ctx, 3, 15, 26, 11, '#09060b');
+    px(ctx, 4, 16, 24, 9, '#1e293b');
+    px(ctx, 6, 17, 20, 3, p);
+    px(ctx, 8, 21, 17, 3, '#0284c7');
+    px(ctx, 12, 13, 7, 3, s);
+    px(ctx, 26, 17, 5, 5, a);
+    px(ctx, 7, 25, 6, 9, '#0f172a');
+    px(ctx, 9, 26, 3, 7, p);
+  } else if (gunId === 'pg3d_prototype_gold_scope') {
+    // Gold-chassis heavy rifle with cyan energy block cube & scope
+    px(ctx, 3, 15, 27, 11, '#09060b');
+    px(ctx, 4, 16, 25, 9, s);
+    px(ctx, 6, 17, 21, 4, '#475569');
+    px(ctx, 9, 10, 7, 6, p); // Glowing cyan cube module
+    px(ctx, 11, 11, 4, 4, a);
+    px(ctx, 19, 12, 7, 4, '#1e293b'); // Precision scope
+    px(ctx, 25, 13, 2, 2, p);
+    px(ctx, 27, 17, 4, 4, a);
+    px(ctx, 7, 25, 6, 9, '#78350f');
+  } else if (gunId === 'pg3d_tricore_prism') {
+    // Triple glowing cyan energy claw modules
+    px(ctx, 3, 14, 27, 13, '#09060b');
+    px(ctx, 4, 15, 24, 11, '#1e293b');
+    px(ctx, 6, 17, 6, 7, '#0284c7');
+    px(ctx, 13, 16, 6, 8, p);
+    px(ctx, 20, 15, 9, 10, p);
+    px(ctx, 22, 17, 5, 6, a);
+    px(ctx, 8, 14, 12, 2, s);
+    px(ctx, 7, 26, 6, 8, s);
+  } else if (gunId === 'pg3d_dragon_breath_bazooka') {
+    // Fierce red & gold dragon-head bazooka
+    px(ctx, 2, 13, 28, 14, '#09060b');
+    px(ctx, 3, 14, 18, 12, p);
+    px(ctx, 5, 15, 12, 4, s); // Gold spine plates
+    px(ctx, 19, 12, 11, 14, '#b91c1c'); // Dragon skull front
+    px(ctx, 21, 10, 4, 3, s); // Dragon horns
+    px(ctx, 24, 14, 3, 3, a); // Glowing eye
+    px(ctx, 26, 19, 5, 5, '#fef08a'); // Fiery maw
+    px(ctx, 7, 26, 7, 8, '#7f1d1d');
+  } else if (gunId === 'pg3d_crocodile_acid') {
+    // Emerald snapping crocodile cannon with jagged white teeth & tongue
+    px(ctx, 3, 15, 27, 12, '#09060b');
+    px(ctx, 4, 16, 16, 10, '#15803d');
+    px(ctx, 18, 14, 13, 5, p); // Upper snout
+    px(ctx, 20, 15, 3, 2, '#fef08a'); // Croc eye
+    px(ctx, 18, 22, 13, 4, '#16a34a'); // Lower jaw
+    px(ctx, 20, 19, 10, 3, s); // Red mouth interior
+    px(ctx, 21, 19, 2, 2, '#ffffff');
+    px(ctx, 25, 19, 2, 2, '#ffffff');
+    px(ctx, 29, 19, 2, 2, '#ffffff');
+    px(ctx, 7, 26, 6, 8, '#14532d');
+  } else if (gunId === 'pg3d_bioreactor_cannon') {
+    // Neon-green glowing bio-reactor core barrel
+    px(ctx, 3, 13, 27, 14, '#09060b');
+    px(ctx, 4, 14, 25, 12, '#064e3b');
+    px(ctx, 7, 16, 14, 8, p);
+    px(ctx, 9, 17, 10, 6, a);
+    px(ctx, 13, 18, 3, 4, '#ffffff');
+    px(ctx, 22, 15, 8, 9, '#1e293b');
+    px(ctx, 26, 17, 4, 5, p);
+    px(ctx, 7, 26, 6, 8, '#0f172a');
+  } else if (gunId === 'pg3d_circular_saw_ripper') {
+    // Crimson/orange launcher with spinning silver sawblade disc
+    px(ctx, 3, 15, 26, 12, '#09060b');
+    px(ctx, 4, 16, 23, 10, p);
+    px(ctx, 6, 18, 14, 5, s);
+    px(ctx, 19, 11, 11, 11, '#09060b'); // Circular saw disc casing
+    px(ctx, 20, 12, 9, 9, a);
+    px(ctx, 21, 13, 7, 7, '#f8fafc');
+    px(ctx, 24, 15, 2, 2, '#64748b');
+    px(ctx, 7, 26, 6, 8, '#7f1d1d');
+  } else if (gunId === 'pg3d_cosmic_nebula') {
+    // Violet-magenta alien crystal cannon
+    px(ctx, 3, 14, 27, 13, '#09060b');
+    px(ctx, 4, 15, 25, 11, '#4c1d95');
+    px(ctx, 7, 16, 19, 7, p);
+    px(ctx, 10, 11, 5, 5, s);
+    px(ctx, 17, 12, 5, 5, a);
+    px(ctx, 26, 16, 5, 8, s);
+    px(ctx, 7, 26, 6, 8, '#3b0764');
+  } else if (gunId === 'pg3d_magma_gauntlet') {
+    // Heavy black-gold-amber blaster with twin red-gold power canisters
+    px(ctx, 5, 13, 24, 12, '#09060b');
+    px(ctx, 6, 14, 22, 10, '#1e293b');
+    px(ctx, 8, 15, 15, 4, s);
+    px(ctx, 22, 16, 6, 6, a);
+    px(ctx, 11, 24, 5, 9, p);
+    px(ctx, 17, 24, 5, 9, p);
+    px(ctx, 12, 25, 3, 6, a);
+    px(ctx, 18, 25, 3, 6, a);
+  } else if (gunId === 'pg3d_baby_dragon_pet') {
+    // Pixel wyrmling dragon weapon with crimson horns & leathery wings
+    px(ctx, 6, 20, 20, 8, '#09060b');
+    px(ctx, 7, 21, 18, 6, '#334155');
+    px(ctx, 8, 12, 9, 9, p); // Spread dragon wing
+    px(ctx, 10, 14, 5, 5, '#7f1d1d');
+    px(ctx, 19, 14, 10, 9, '#1e293b'); // Dragon head
+    px(ctx, 21, 10, 3, 4, s); // Crimson horns
+    px(ctx, 25, 11, 3, 3, s);
+    px(ctx, 24, 16, 2, 2, a); // Glowing gold eye
+    px(ctx, 28, 18, 4, 4, '#f97316'); // Flame breath
+  } else {
+    // pg3d_spellbook_special: Open enchanted pixel grimoire with glowing cross rune
+    px(ctx, 4, 10, 24, 18, '#09060b');
+    px(ctx, 5, 11, 22, 16, p); // Leather cover
+    px(ctx, 7, 13, 8, 12, s); // Left ivory page
+    px(ctx, 17, 13, 8, 12, s); // Right ivory page
+    px(ctx, 15, 12, 2, 14, '#78350f'); // Spine
+    px(ctx, 10, 16, 2, 6, a); // Glowing rune cross L
+    px(ctx, 9, 18, 4, 2, a);
+    px(ctx, 20, 16, 2, 6, a); // Glowing rune cross R
+    px(ctx, 19, 18, 4, 2, a);
   }
 }
 

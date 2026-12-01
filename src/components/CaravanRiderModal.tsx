@@ -117,7 +117,7 @@ export const CaravanRiderModal: React.FC<CaravanRiderModalProps> = ({
                 setDestination(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              placeholder="e.g. Elf Kingdom, Goblin Dungeon, Demon Realm, Raider Guild, Solaris Town"
+              placeholder="e.g. Enemy Country, Elf Kingdom, Goblin Dungeon, Demon Realm, Raider Guild, Solaris Town"
               className="w-full px-2.5 py-1.5 bg-[#0e0805] border-2 border-amber-500/75 focus:border-amber-300 focus:outline-none font-pixel-mono text-xs sm:text-sm text-amber-50 placeholder:text-amber-200/35"
             />
           </div>
@@ -127,7 +127,7 @@ export const CaravanRiderModal: React.FC<CaravanRiderModalProps> = ({
             <div>
               • <span className="text-emerald-300">Goblin Dungeon</span> (F+) ·{' '}
               <span className={hud.guildRank === 'F' || hud.guildRank === 'E' || hud.guildRank === 'D' ? 'text-slate-400' : 'text-rose-300'}>
-                Demon Realm
+                Demon Realm &amp; Enemy Country
               </span>{' '}
               (C+) ·{' '}
               <span className={hud.elfKingdomInvited ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
@@ -143,7 +143,7 @@ export const CaravanRiderModal: React.FC<CaravanRiderModalProps> = ({
               <span className={hud.guildRank === 'A' || hud.guildRank === 'S' ? 'text-purple-300' : 'text-slate-400'}>
                 Demon King Citadel
               </span>{' '}
-              (A+) · <span className="text-violet-300">Raider Guild</span>
+              (A+) · <span className="text-cyan-300">Raider Guild (PG3D Guns)</span>
             </div>
             <div>
               •{' '}

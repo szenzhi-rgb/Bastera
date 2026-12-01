@@ -511,12 +511,19 @@ export function buyOrEquipGun(
       message: `Equipped ${def.name}!`,
     };
   }
+  if (def.shopScope === 'enemy_country' && realm !== 'enemy_colosseum') {
+    return {
+      ok: false,
+      purchased: false,
+      message: `${def.name} is an Enemy Country Special gun — it can ONLY be bought inside the Enemy Country Colosseum!`,
+    };
+  }
   const stones = player.magicStones ?? 0;
   if (stones < def.magicStoneCost) {
     return {
       ok: false,
       purchased: false,
-      message: `Need ${def.magicStoneCost} Magic Stones for ${def.name} (have ${stones}). Slay Raid Monsters!`,
+      message: `Need ${def.magicStoneCost} Magic Stones for ${def.name} (have ${stones}). Earn stones on Expeditions & Enemy Colosseum!`,
     };
   }
   player.magicStones = stones - def.magicStoneCost;

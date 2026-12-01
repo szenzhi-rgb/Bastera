@@ -786,6 +786,82 @@ export function drawInteractables(
       pRect(ctx, sx + 6, p.y + 8, p.w - 12, p.h - 12, '#7f1d1d');
       pRect(ctx, sx + p.w / 2 - 4, p.y + 14, 8, p.h - 24, '#fde047');
       ctx.restore();
+    } else if (p.kind === 'expedition_recruiter') {
+      // Floating golden expedition compass banner beside recruiter
+      const bob = Math.round(Math.sin(time * 4 + p.x) * 2);
+      pRect(ctx, sx + 10, p.y - 12 + bob, 14, 10, '#09060b');
+      pRect(ctx, sx + 11, p.y - 11 + bob, 12, 8, '#f59e0b');
+      pRect(ctx, sx + 15, p.y - 9 + bob, 4, 4, '#fef08a');
+    } else if (p.kind === 'expedition_puzzle_switch') {
+      const lit = p.activated;
+      pRect(ctx, sx + 2, p.y + 6, p.w - 4, p.h - 6, '#09060b');
+      pRect(ctx, sx + 4, p.y + 8, p.w - 8, p.h - 8, lit ? '#0f766e' : '#334155');
+      pRect(ctx, sx + 7, p.y + 12, p.w - 14, 14, lit ? '#22d3ee' : '#64748b');
+      const g = Math.sin(time * 6) * 2;
+      pRect(ctx, sx + 9, p.y - 4 + (lit ? g : 0), p.w - 18, 9, lit ? '#fde047' : '#94a3b8');
+    } else if (p.kind === 'expedition_mystery_relic') {
+      const done = p.activated;
+      pRect(ctx, sx + 3, p.y + 4, p.w - 6, p.h - 4, '#09060b');
+      pRect(ctx, sx + 5, p.y + 6, p.w - 10, p.h - 6, done ? '#1e293b' : '#4c1d95');
+      pRect(ctx, sx + 8, p.y + 11, p.w - 16, 10, done ? '#64748b' : '#e879f9');
+      if (!done) {
+        const spark = Math.round(Math.sin(time * 8) * 2);
+        pRect(ctx, sx + p.w / 2 - 2, p.y - 5 + spark, 4, 4, '#fde047');
+      }
+    } else if (p.kind === 'expedition_campfire') {
+      // Crackling timber fire camp + cozy field lantern
+      pRect(ctx, sx + 4, p.y + p.h - 9, p.w - 8, 9, '#451a03');
+      pRect(ctx, sx + 8, p.y + p.h - 12, p.w - 16, 6, '#78350f');
+      const fl1 = Math.round(Math.sin(time * 15) * 3);
+      const fl2 = Math.round(Math.cos(time * 19) * 2);
+      pRect(ctx, sx + 12, p.y + 8 + fl1, 18, 18, '#f97316');
+      pRect(ctx, sx + 16, p.y + 12 + fl2, 10, 14, '#fde047');
+      pRect(ctx, sx + 19, p.y + 16, 4, 8, '#ffffff');
+    } else if (p.kind === 'expedition_princess_cage') {
+      // Ornate cage + caged royal princess waving inside!
+      const bob = Math.sin(time * 4) * 1;
+      pRect(ctx, sx, p.y, p.w, p.h, '#09060b');
+      pRect(ctx, sx + 3, p.y + 4, p.w - 6, p.h - 6, '#1e1b2e');
+      // Princess inside cage
+      pRect(ctx, sx + 15, p.y + 24 + bob, 16, 26, '#be185d');
+      pRect(ctx, sx + 18, p.y + 13 + bob, 10, 10, '#fde68a');
+      pRect(ctx, sx + 17, p.y + 10 + bob, 12, 4, '#fbbf24');
+      pRect(ctx, sx + 20, p.y + 7 + bob, 6, 3, '#fde047');
+      // Cage bars
+      for (let bx = 6; bx < p.w - 4; bx += 8) {
+        pRect(ctx, sx + bx, p.y + 3, 2, p.h - 6, '#94a3b8');
+      }
+      pRect(ctx, sx + 2, p.y + 2, p.w - 4, 4, '#fbbf24');
+    } else if (p.kind === 'expedition_next_biome_gate') {
+      const pulse = Math.sin(time * 5) * 2;
+      pRect(ctx, sx, p.y, p.w, p.h, '#09060b');
+      pRect(ctx, sx + 4, p.y + 4, p.w - 8, p.h - 4, '#065f46');
+      pRect(ctx, sx + 8, p.y + 8, p.w - 16, p.h - 8, '#34d399');
+      pRect(ctx, sx + 14, p.y + 14 + pulse, p.w - 28, p.h - 24, '#fef08a');
+    } else if (p.kind === 'enemy_country_gun_shop') {
+      // Valdris Crimson & Gold Neon PG3D Special Gun Bazaar Stall
+      pRect(ctx, sx - 4, p.y, p.w + 8, p.h, '#09060b');
+      pRect(ctx, sx, p.y + 4, p.w, p.h - 4, '#450a0a');
+      pRect(ctx, sx - 6, p.y - 8, p.w + 12, 12, '#991b1b');
+      pRect(ctx, sx - 2, p.y - 6, p.w + 4, 4, '#fbbf24');
+      // Mini colorful PG3D weapon silhouettes inside booth
+      pRect(ctx, sx + 10, p.y + 14, 16, 8, '#38bdf8');
+      pRect(ctx, sx + 34, p.y + 14, 16, 8, '#22c55e');
+      pRect(ctx, sx + 58, p.y + 14, 16, 8, '#f97316');
+      pRect(ctx, sx + 82, p.y + 14, 16, 8, '#a855f7');
+      pRect(ctx, sx + 4, p.y + 28, p.w - 8, p.h - 28, '#1c1917');
+    } else if (p.kind === 'enemy_colosseum_gate') {
+      pRect(ctx, sx - 2, p.y, p.w + 4, p.h, '#09060b');
+      pRect(ctx, sx + 2, p.y + 4, p.w - 4, p.h - 4, '#7f1d1d');
+      pRect(ctx, sx + 8, p.y + 12, p.w - 16, p.h - 12, '#09060b');
+      pRect(ctx, sx + p.w / 2 - 2, p.y + 4, 4, p.h - 6, '#dc2626');
+      pRect(ctx, sx + 4, p.y - 4, p.w - 8, 6, '#fbbf24');
+    } else if (p.kind === 'enemy_country_return') {
+      pRect(ctx, sx, p.y + 10, p.w, p.h - 10, '#09060b');
+      pRect(ctx, sx + 4, p.y + 14, p.w - 8, p.h - 20, '#334155');
+      pRect(ctx, sx + 10, p.y + 6, p.w - 20, 10, '#f8fafc');
+      pRect(ctx, sx + 10, p.y + p.h - 10, 14, 10, '#78350f');
+      pRect(ctx, sx + p.w - 24, p.y + p.h - 10, 14, 10, '#78350f');
     }
   }
 
@@ -2004,6 +2080,99 @@ export function drawEnemy(
     sRect(ctx, 9, -34 + idleBob, 4, 14, '#ef4444');
     sRect(ctx, -8 + stride, -9, 6, 9, '#09060b');
     sRect(ctx, 2 - stride, -9, 6, 9, '#09060b');
+  } else if (enemy.archetype === 'giant_sandworm') {
+    // Colossal Multi-Segment Towering Sandworm emerging from swirling dunes!
+    const segWiggle = Math.sin(time * 6 + enemy.patrolOriginX) * 3;
+    const bodyCol = flash ? '#ffffff' : windupPulse ? '#fde047' : '#b45309';
+    const plateCol = flash ? '#ffffff' : '#f59e0b';
+    // Rear tail segments
+    sRect(ctx, -24 + segWiggle * 0.5, -14, 14, 14, '#09060b');
+    sRect(ctx, -22 + segWiggle * 0.5, -12, 10, 10, '#78350f');
+    sRect(ctx, -16 - segWiggle * 0.4, -24, 16, 22, '#09060b');
+    sRect(ctx, -14 - segWiggle * 0.4, -22, 12, 18, bodyCol);
+    // Mid vertical chitin torso
+    sRect(ctx, -12 + segWiggle * 0.2, -40 + idleBob, 22, 34, '#09060b');
+    sRect(ctx, -10 + segWiggle * 0.2, -38 + idleBob, 18, 30, bodyCol);
+    for (let r = 0; r < 3; r++) {
+      sRect(ctx, -9 + segWiggle * 0.2, -34 + r * 9 + idleBob, 16, 3, plateCol);
+    }
+    // Gaping circular tooth-ringed maw & amber eyes
+    sRect(ctx, -9, -56 + idleBob, 24, 20, '#09060b');
+    sRect(ctx, -7, -54 + idleBob, 20, 16, bodyCol);
+    sRect(ctx, 3, -52 + idleBob, 12, 12, '#7f1d1d');
+    sRect(ctx, 5, -51 + idleBob, 3, 3, '#ffffff');
+    sRect(ctx, 11, -51 + idleBob, 3, 3, '#ffffff');
+    sRect(ctx, 5, -43 + idleBob, 3, 3, '#ffffff');
+    sRect(ctx, 11, -43 + idleBob, 3, 3, '#ffffff');
+    sRect(ctx, 1, -56 + idleBob, 3, 3, '#fef08a');
+  } else if (enemy.archetype === 'sandworm_larva') {
+    const col = flash ? '#ffffff' : windupPulse ? '#fde047' : '#d97706';
+    const squirm = Math.sin(time * 9 + enemy.patrolOriginX) * 2;
+    sRect(ctx, -11, -13 + squirm * 0.4, 22, 13, '#09060b');
+    sRect(ctx, -10, -12 + squirm * 0.4, 20, 11, col);
+    sRect(ctx, -6, -11, 12, 3, '#fef08a');
+    sRect(ctx, 6, -10, 6, 7, '#7f1d1d');
+    sRect(ctx, 9, -9, 2, 2, '#ffffff');
+  } else if (enemy.archetype === 'dune_stalker') {
+    const cloak = flash ? '#ffffff' : windupPulse ? '#f59e0b' : '#78350f';
+    sRect(ctx, -8, -28 + idleBob, 16, 21, '#09060b');
+    sRect(ctx, -7, -27 + idleBob, 14, 19, cloak);
+    sRect(ctx, -5, -29 + idleBob, 10, 7, '#fbbf24');
+    sRect(ctx, 1, -25 + idleBob, 3, 2, '#ef4444');
+    sRect(ctx, 5, -20 + idleBob, 11, 3, '#e2e8f0');
+    sRect(ctx, -5 + stride, -7, 4, 7, '#451a03');
+    sRect(ctx, 1 - stride, -7, 4, 7, '#451a03');
+  } else if (enemy.archetype === 'jungle_vine_stalker') {
+    const col = flash ? '#ffffff' : windupPulse ? '#86efac' : '#15803d';
+    sRect(ctx, -8, -28 + idleBob, 16, 22, '#09060b');
+    sRect(ctx, -7, -27 + idleBob, 14, 20, col);
+    sRect(ctx, -6, -32 + idleBob, 12, 6, '#14532d');
+    sRect(ctx, 1, -25 + idleBob, 3, 2, '#facc15');
+    sRect(ctx, 5, -21 + idleBob, 11, 3, '#4ade80');
+    sRect(ctx, -5 + stride, -7, 4, 7, '#166534');
+    sRect(ctx, 1 - stride, -7, 4, 7, '#166534');
+  } else if (enemy.archetype === 'jungle_ruin_golem') {
+    const stone = flash ? '#ffffff' : windupPulse ? '#34d399' : '#475569';
+    sRect(ctx, -14, -40 + idleBob, 28, 32, '#09060b');
+    sRect(ctx, -12, -38 + idleBob, 24, 28, stone);
+    sRect(ctx, -10, -39 + idleBob, 20, 6, '#16a34a'); // Moss cap
+    sRect(ctx, -4, -30 + idleBob, 8, 4, '#22d3ee'); // Glowing temple rune core
+    sRect(ctx, -9 + stride, -9, 7, 9, '#1e293b');
+    sRect(ctx, 2 - stride, -9, 7, 9, '#1e293b');
+  } else if (enemy.archetype === 'jungle_shaman') {
+    const hover = Math.sin(time * 5 + enemy.patrolOriginX) * 3;
+    const robe = flash ? '#ffffff' : windupPulse ? '#a3e635' : '#065f46';
+    sRect(ctx, -8, -28 + hover, 16, 22, '#09060b');
+    sRect(ctx, -7, -27 + hover, 14, 20, robe);
+    sRect(ctx, -9, -35 + hover, 18, 9, '#b45309'); // Tribal mask
+    sRect(ctx, 0, -32 + hover, 4, 3, '#fde047');
+    sRect(ctx, 6, -26 + hover, 4, 18, '#fbbf24');
+  } else if (enemy.archetype === 'eclipse_warden') {
+    const hover = Math.sin(time * 5 + enemy.patrolOriginX) * 3;
+    const body = flash ? '#ffffff' : windupPulse ? '#f472b6' : '#312e81';
+    sRect(ctx, -9, -30 + hover, 18, 24, '#09060b');
+    sRect(ctx, -8, -29 + hover, 16, 22, body);
+    sRect(ctx, -5, -35 + hover, 10, 7, '#09060b');
+    sRect(ctx, -2, -32 + hover, 6, 3, '#38bdf8');
+    sRect(ctx, 7, -28 + hover, 4, 20, '#c084fc');
+  } else if (enemy.archetype === 'eclipse_astral_knight') {
+    const armor = flash ? '#ffffff' : windupPulse ? '#e879f9' : '#1e1b4b';
+    sRect(ctx, -13, -38 + idleBob, 26, 30, '#09060b');
+    sRect(ctx, -11, -36 + idleBob, 22, 26, armor);
+    sRect(ctx, -7, -42 + idleBob, 14, 9, '#4c1d95');
+    sRect(ctx, 1, -38 + idleBob, 4, 3, '#fde047');
+    sRect(ctx, 8, -39 + idleBob, 6, 32, '#f472b6');
+    sRect(ctx, -8 + stride, -9, 6, 9, '#09060b');
+    sRect(ctx, 2 - stride, -9, 6, 9, '#09060b');
+  } else if (enemy.archetype === 'enemy_swordsman_boss') {
+    const armor = flash ? '#ffffff' : windupPulse ? '#fca5a5' : '#991b1b';
+    sRect(ctx, -11, -36 + idleBob, 22, 28, '#09060b');
+    sRect(ctx, -9, -34 + idleBob, 18, 24, armor);
+    sRect(ctx, -6, -42 + idleBob, 12, 9, '#cbd5e1');
+    sRect(ctx, 1, -39 + idleBob, 4, 2, '#ef4444');
+    sRect(ctx, 7, -34 + idleBob, 15, 4, '#f8fafc');
+    sRect(ctx, -7 + stride, -9, 5, 9, '#1e293b');
+    sRect(ctx, 2 - stride, -9, 5, 9, '#1e293b');
   } else {
     const col = flash ? '#ffffff' : windupPulse ? '#fb923c' : '#57534e';
     const wingLift = enemy.state === 'attack' || enemy.state === 'windup' ? -4 : 0;

@@ -4,6 +4,8 @@ import { CaravanRiderModal } from './components/CaravanRiderModal';
 import { CheckpointMapModal } from './components/CheckpointMapModal';
 import { DuelingArenaModal } from './components/DuelingArenaModal';
 import { ElfCutsceneModal } from './components/ElfCutsceneModal';
+import { EnemyCountryShopModal } from './components/EnemyCountryShopModal';
+import { ExpeditionInviteModal } from './components/ExpeditionInviteModal';
 import { GameHud } from './components/GameHud';
 import { GuildInviteToast } from './components/GuildInviteToast';
 import { GuildModal } from './components/GuildModal';
@@ -122,6 +124,9 @@ const INITIAL_HUD: HudSnapshot = {
   raiderPoints: 0,
   clearedRaiderDungeons: [],
   activeRaiderDungeon: null,
+  expedition: null,
+  expeditionInvite: null,
+  enemyColosseumHud: null,
   gyroDefeated: false,
   isekaiPortalOpen: false,
   isekaiMission: null,
@@ -196,6 +201,7 @@ export default function App() {
   const [showStandShrineModal, setShowStandShrineModal] = useState(false);
   const [showSideQuestModal, setShowSideQuestModal] = useState(false);
   const [showRaiderGuildModal, setShowRaiderGuildModal] = useState(false);
+  const [showEnemyCountryShopModal, setShowEnemyCountryShopModal] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [activeSideQuestDialogueId, setActiveSideQuestDialogueId] = useState<SideQuestId | null>(null);
   const [saves, setSaves] = useState<BasteraSaveSummary[]>(() => listLocalSaves());
@@ -228,6 +234,7 @@ export default function App() {
     setShowStandShrineModal(false);
     setShowSideQuestModal(false);
     setShowRaiderGuildModal(false);
+    setShowEnemyCountryShopModal(false);
     setShowTutorial(false);
     setActiveSideQuestDialogueId(null);
   }, []);
@@ -343,6 +350,13 @@ export default function App() {
       onOpenRaiderGuild: () => {
         closeAllModals();
         setShowRaiderGuildModal(true);
+      },
+      onOpenEnemyCountryShop: () => {
+        closeAllModals();
+        setShowEnemyCountryShopModal(true);
+      },
+      onOpenExpeditionInvite: () => {
+        closeAllModals();
       },
     });
     if (autostart) {
@@ -529,6 +543,14 @@ export default function App() {
           setShowRaiderGuildModal(false);
           return;
         }
+        if (showEnemyCountryShopModal) {
+          setShowEnemyCountryShopModal(false);
+          return;
+        }
+        if (hud.expeditionInvite) {
+          engineRef.current?.declineExpeditionInvite();
+          return;
+        }
         if (hud.status === 'playing') {
           engineRef.current?.setStatus('paused');
         } else if (hud.status === 'paused') {
@@ -599,7 +621,9 @@ export default function App() {
     showStandShrineModal,
     showSideQuestModal,
     showRaiderGuildModal,
+    showEnemyCountryShopModal,
     showTutorial,
+    hud.expeditionInvite,
     isMobileDevice,
     tryLockMobileLandscape,
     handleStartGame,
@@ -623,7 +647,9 @@ export default function App() {
         showStandShrineModal ||
         showSideQuestModal ||
         showRaiderGuildModal ||
+        showEnemyCountryShopModal ||
         showTutorial ||
+        Boolean(hud.expeditionInvite) ||
         Boolean(hud.elfCutscene) ||
         Boolean(hud.dungeonChoicePending),
     );
@@ -643,7 +669,9 @@ export default function App() {
     showStandShrineModal,
     showSideQuestModal,
     showRaiderGuildModal,
+    showEnemyCountryShopModal,
     showTutorial,
+    hud.expeditionInvite,
     hud.elfCutscene,
     hud.dungeonChoicePending,
   ]);
@@ -817,6 +845,13 @@ export default function App() {
           onUseOrb={(orbId) => engineRef.current?.battleUseOrb(orbId)}
           onAscendRaiderStairs={() => engineRef.current?.ascendRaiderDungeonStairs()}
           onStartElfBanquet={() => engineRef.current?.startElfDinnerPartyCutscene()}
+          onSleepAtCampfire={() => engineRef.current?.sleepAtCampfire()}
+          onOpenEnemyCountryShop={() => {
+            closeAllModals();
+            setShowEnemyCountryShopModal(true);
+          }}
+          onStartEnemyColosseumDuel={() => engineRef.current?.startEnemyColosseumDuel()}
+          onAdvanceExpeditionBiome={() => engineRef.current?.advanceExpeditionBiome()}
           onDash={() => engineRef.current?.performDash()}
           onCycleWeapon={handleCycleWeapon}
           onSwitchWeaponMode={() => engineRef.current?.switchWeaponMode()}
@@ -1011,17 +1046,11 @@ export default function App() {
         />
       )}
 
-      {/* Dungeon Raider Guild Dispatch (108 Multi-Floor Dungeons, 8 Raider Ranks & PG3D Gun Armory) */}
+      {/* Raider Guild (PG3D Gun Armory Only) */}
       {showRaiderGuildModal && hud.status === 'playing' && (
         <RaiderGuildModal
           hud={hud}
           onClose={() => setShowRaiderGuildModal(false)}
-          onEnterDungeon={(dungeonId) =>
-            engineRef.current?.enterRaiderDungeon(dungeonId) ?? {
-              ok: false,
-              message: 'Raider Guild unavailable.',
-            }
-          }
           onBuyOrEquipGun={(gunId) =>
             engineRef.current?.buyOrEquipGunById(gunId) ?? {
               ok: false,
@@ -1030,6 +1059,31 @@ export default function App() {
             }
           }
           onSwitchWeaponMode={(mode) => engineRef.current?.switchWeaponMode(mode)}
+        />
+      )}
+
+      {/* Valdris Enemy Country Exclusive 12 PG3D Special Guns Bazaar */}
+      {showEnemyCountryShopModal && hud.status === 'playing' && (
+        <EnemyCountryShopModal
+          hud={hud}
+          onClose={() => setShowEnemyCountryShopModal(false)}
+          onBuyOrEquipGun={(gunId) =>
+            engineRef.current?.buyOrEquipGunById(gunId) ?? {
+              ok: false,
+              purchased: false,
+              message: 'Special Armory unavailable.',
+            }
+          }
+          onSwitchWeaponMode={(mode) => engineRef.current?.switchWeaponMode(mode)}
+        />
+      )}
+
+      {/* Random Town Expedition Scout Invitation */}
+      {hud.status === 'playing' && hud.expeditionInvite && (
+        <ExpeditionInviteModal
+          invite={hud.expeditionInvite}
+          onAccept={(recruiterId) => engineRef.current?.acceptExpedition(recruiterId)}
+          onDecline={() => engineRef.current?.declineExpeditionInvite()}
         />
       )}
 

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_GUN_ORDER,
   BOSSES_PER_BIOME,
   BOSS_DEFEATED_SCALING_BASE,
+  ENEMY_COUNTRY_GUN_ORDER,
   GUNS,
   GUN_ORDER,
   ORB_DROP_CHANCE,
@@ -157,6 +159,20 @@ import {
   isRaiderDungeonUnlocked,
   stepRaiderDemonicBoss,
 } from './raiderGuild';
+import {
+  ENEMY_COLOSSEUM_INSULTS,
+  EXPEDITION_BIOMES,
+  EXPEDITION_BIOME_ORDER,
+  EXPEDITION_COMPANION_RESPAWN_SECONDS,
+  EXPEDITION_RECRUITERS,
+  createEnemyColosseumDuel,
+  createEnemyColosseumHostiles,
+  createInitialExpeditionState,
+  finishExpeditionSuccess,
+  pickRandomExpeditionRecruiters,
+  sleepAtExpeditionCampfire,
+  stepCompanionRespawnAndNightCamp,
+} from './expedition';
 
 test('world generates 15 unique bosses across 3 biomes (1-5 castle, 6-10 volcano, 11-15 forest)', () => {
   const names = new Set<string>();
@@ -1659,5 +1675,101 @@ test('3-floor Raids with distinct escalating monsters, 10 PG3D Guns + Magic Ston
   assert.equal(loaded.player.magicStones, 60 - GUNS.pixel_peacemaker.magicStoneCost);
   assert.deepEqual(loaded.player.unlockedGuns, ['pixel_peacemaker']);
 });
+
+test('Grand Expedition 3-biomes, 180s companion respawn, female-only romance, auto S-Rank & Enemy Country Colosseum 12 Special Guns', () => {
+  // 1. 12 Enemy Country Special PG3D Guns are strictly gated to enemy_colosseum
+  assert.equal(GUN_ORDER.length, 10);
+  assert.equal(ENEMY_COUNTRY_GUN_ORDER.length, 12);
+  assert.equal(ALL_GUN_ORDER.length, 22);
+
+  const buyer = createInitialPlayer();
+  buyer.magicStones = 200;
+  const blockedTown = buyOrEquipGun(buyer, ENEMY_COUNTRY_GUN_ORDER[0], 'raider_guild');
+  assert.equal(blockedTown.ok, false);
+  assert.equal(buyer.magicStones, 200);
+
+  const blockedOpen = buyOrEquipGun(buyer, ENEMY_COUNTRY_GUN_ORDER[0], 'isekai_town');
+  assert.equal(blockedOpen.ok, false);
+
+  const specialGunId = ENEMY_COUNTRY_GUN_ORDER[0];
+  const boughtValdris = buyOrEquipGun(buyer, specialGunId, 'enemy_colosseum');
+  assert.equal(boughtValdris.ok, true);
+  assert.equal(boughtValdris.purchased, true);
+  assert.equal(buyer.equippedGun, specialGunId);
+  assert.equal(buyer.magicStones, 200 - GUNS[specialGunId].magicStoneCost);
+
+  // 2. Random town Expedition Recruiters & Female-Only Campfire Romance
+  assert.equal(EXPEDITION_BIOME_ORDER.length, 3);
+  assert.ok(EXPEDITION_BIOMES.expedition_desert.mobPool.includes('giant_sandworm'));
+  const recruiters = pickRandomExpeditionRecruiters(0.37);
+  assert.equal(recruiters.length, 2);
+
+  const femaleSpec = EXPEDITION_RECRUITERS.find((r) => r.gender === 'female')!;
+  const maleSpec = EXPEDITION_RECRUITERS.find((r) => r.gender === 'male')!;
+
+  const pFem = createInitialPlayer();
+  const expFem = createInitialExpeditionState(femaleSpec, pFem);
+  assert.equal(EXPEDITION_COMPANION_RESPAWN_SECONDS, 180);
+
+  // Night falls -> Companion deploys Fire Camp -> Sleeping triggers Female-only romance
+  const nightStep = stepCompanionRespawnAndNightCamp(expFem, pFem, true, 0.1);
+  assert.equal(nightStep.deployedCamp, true);
+  assert.equal(expFem.campfireDeployed, true);
+
+  pFem.hp = 20;
+  const femRest = sleepAtExpeditionCampfire(expFem, pFem);
+  assert.equal(femRest.rested, true);
+  assert.equal(femRest.romantic, true);
+  assert.equal(expFem.romanceStage, 1);
+  assert.equal(expFem.companion.affinity, 25);
+  assert.equal(pFem.hp, pFem.maxHp);
+
+  // Male companion stays strictly platonic on campfire sleep
+  const pMale = createInitialPlayer();
+  const expMale = createInitialExpeditionState(maleSpec, pMale);
+  stepCompanionRespawnAndNightCamp(expMale, pMale, true, 0.1);
+  const maleRest = sleepAtExpeditionCampfire(expMale, pMale);
+  assert.equal(maleRest.rested, true);
+  assert.equal(maleRest.romantic, false);
+  assert.equal(expMale.romanceStage, 0);
+  assert.equal(expMale.companion.affinity, 0);
+
+  // 3. Companion 180s (3 minute) KO respawn countdown
+  expFem.companion.dead = true;
+  expFem.companion.hp = 0;
+  expFem.companion.respawnTimer = EXPEDITION_COMPANION_RESPAWN_SECONDS;
+  const halfStep = stepCompanionRespawnAndNightCamp(expFem, pFem, false, 120);
+  assert.equal(halfStep.revived, false);
+  assert.equal(expFem.companion.dead, true);
+  assert.equal(expFem.companion.respawnTimer, 60);
+  const reviveStep = stepCompanionRespawnAndNightCamp(expFem, pFem, false, 60);
+  assert.equal(reviveStep.revived, true);
+  assert.equal(expFem.companion.dead, false);
+  assert.equal(expFem.companion.hp, expFem.companion.maxHp);
+
+  // 4. Completing Grand Expedition automatically promotes adventurer rank -> S
+  const expInv = createInitialInventory();
+  const promoFromF = finishExpeditionSuccess('F', expInv, pFem);
+  assert.equal(promoFromF.nextRank, 'S');
+  assert.equal(promoFromF.promotedToS, true);
+  assert.ok(expInv.some((it) => it.id === 'rank_badge_s'));
+  assert.ok((pFem.magicStones ?? 0) >= 10);
+
+  // 5. C-Rank Enemy Country Colosseum Duel & Hostile Insults
+  assert.equal(canStartGuildMission('D', 'c_enemy_colosseum_duel'), false);
+  assert.equal(canStartGuildMission('C', 'c_enemy_colosseum_duel'), true);
+  assert.equal(parseCaravanDestination('Enemy Country', 'isekai_town', 'D', null).ok, false);
+  assert.equal(parseCaravanDestination('Enemy Country', 'isekai_town', 'C', null).target, 'enemy_colosseum');
+
+  const hostiles = createEnemyColosseumHostiles();
+  assert.ok(hostiles.length >= 4);
+  assert.ok(hostiles.every((h) => h.role === 'hostile_citizen' && Boolean(h.hostileInsult)));
+  assert.ok(ENEMY_COLOSSEUM_INSULTS.length >= 4);
+
+  const duelBoss = createEnemyColosseumDuel(pFem);
+  assert.equal(duelBoss.bossName, 'General Varkas');
+  assert.ok(duelBoss.maxHp >= 1000);
+});
+
 
 

@@ -322,6 +322,10 @@ export function normalizeLoadedSave(raw: unknown): BasteraSaveData | null {
     'elf_kingdom',
     'raider_guild',
     'raider_dungeon',
+    'expedition_desert',
+    'expedition_jungle',
+    'expedition_citadel',
+    'enemy_colosseum',
   ];
   const rawRealm =
     typeof obj.realm === 'string' && validRealms.includes(obj.realm as RealmMode)

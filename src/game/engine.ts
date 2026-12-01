@@ -18,6 +18,7 @@ import {
   DUNGEON_SECTOR_WIDTH,
   GUILD_FLOOR2_Y,
   GUILD_MISSIONS,
+  ISEKAI_DAY_NIGHT_PERIOD,
   ISEKAI_IDLE_TRANSPORT_SECONDS,
   ISEKAI_ROOM_BOUNDS,
   MISSIONS_REQUIRED_PER_RANK,
@@ -77,6 +78,30 @@ import {
   type ElfCutsceneBeatDef,
 } from './isekai';
 import {
+  ENEMY_COLOSSEUM_INSULTS,
+  EXPEDITION_BIOMES,
+  EXPEDITION_BIOME_ORDER,
+  EXPEDITION_COMPANION_RESPAWN_SECONDS,
+  EXPEDITION_RECRUITERS,
+  buildExpeditionInteractables,
+  buildExpeditionPlatforms,
+  buildExpeditionTownRecruiterProps,
+  createEnemyColosseumDuel,
+  createEnemyColosseumHostiles,
+  createExpeditionAmbushWave,
+  createExpeditionBiomeBoss,
+  createExpeditionBiomeEnemies,
+  createExpeditionMysteries,
+  createExpeditionPuzzle,
+  createExpeditionTraps,
+  createInitialExpeditionState,
+  finishExpeditionSuccess,
+  pickRandomExpeditionRecruiters,
+  sleepAtExpeditionCampfire,
+  stepCompanionRespawnAndNightCamp,
+  syncExpeditionCompanionStats,
+} from './expedition';
+import {
   LABEL_SCALE,
   drawAlliedNpcs,
   drawArenaChallenger,
@@ -91,6 +116,10 @@ import {
   drawDungeonDepthOverlay,
   drawDungeonExteriorBackdrop,
   drawElfKingdomBackdrop,
+  drawEnemyColosseumBackdrop,
+  drawEnemyColosseumBoss,
+  drawExpeditionBackdropAndProps,
+  drawExpeditionCompanion,
   drawGoblinDungeonBackdrop,
   drawIsekaiFloors,
   drawIsekaiGuildInterior,
@@ -228,7 +257,14 @@ import type {
   ElfKingdomHud,
   ElfKingdomStage,
   EnemyArchetype,
+  EnemyColosseumDuelState,
+  EnemyColosseumHud,
   EnemyState,
+  ExpeditionBiomeId,
+  ExpeditionHud,
+  ExpeditionInviteHud,
+  ExpeditionRecruiterSpec,
+  ExpeditionState,
   GameStatus,
   GroundCrackDecal,
   GuildInvite,
@@ -498,6 +534,13 @@ export class BasteraGameEngine {
   private activeRaiderFloor = 1;
   private raiderDemonicBoss: RaiderDemonicBossEntity | null = null;
 
+  // Grand 3-Biome Expedition & Enemy Country Colosseum Duel State
+  private expedition: ExpeditionState | null = null;
+  private expeditionInviteRecruiter: ExpeditionRecruiterSpec | null = null;
+  private townRecruiters: [ExpeditionRecruiterSpec, ExpeditionRecruiterSpec] = pickRandomExpeditionRecruiters();
+  private enemyColosseumDuel: EnemyColosseumDuelState | null = null;
+  private enemyInsultBanner: string | null = null;
+
   private lastSlashInputTime = -10;
   private lastDashInputTime = -10;
   private meleeHitIds = new Set<string>();
@@ -510,6 +553,8 @@ export class BasteraGameEngine {
     onOpenDuelingArena?: () => void;
     onOpenStandShrine?: () => void;
     onOpenRaiderGuild?: () => void;
+    onOpenEnemyCountryShop?: () => void;
+    onOpenExpeditionInvite?: () => void;
     onOpenSideQuestDialogue?: (questId: SideQuestId) => void;
   } = {};
 
@@ -583,6 +628,8 @@ export class BasteraGameEngine {
     onOpenDuelingArena?: () => void;
     onOpenStandShrine?: () => void;
     onOpenRaiderGuild?: () => void;
+    onOpenEnemyCountryShop?: () => void;
+    onOpenExpeditionInvite?: () => void;
     onOpenSideQuestDialogue?: (questId: SideQuestId) => void;
   }): void {
     this.uiCallbacks = cbs;
@@ -747,6 +794,11 @@ export class BasteraGameEngine {
     this.activeRaiderDungeonId = null;
     this.activeRaiderFloor = 1;
     this.raiderDemonicBoss = null;
+    this.expedition = null;
+    this.expeditionInviteRecruiter = null;
+    this.townRecruiters = pickRandomExpeditionRecruiters();
+    this.enemyColosseumDuel = null;
+    this.enemyInsultBanner = null;
 
     this.chunksDirty = true;
     this.ensureChunksAround(0);
@@ -874,6 +926,11 @@ export class BasteraGameEngine {
     this.activeRaiderDungeonId = null;
     this.activeRaiderFloor = 1;
     this.raiderDemonicBoss = null;
+    this.expedition = null;
+    this.expeditionInviteRecruiter = null;
+    this.townRecruiters = pickRandomExpeditionRecruiters();
+    this.enemyColosseumDuel = null;
+    this.enemyInsultBanner = null;
     this.gyroDefeated = Boolean(clean.gyroDefeated);
     this.isekaiCompleted = Boolean(clean.isekaiCompleted);
     this.isekaiPortalOpen = this.gyroDefeated || this.realm !== 'citadel';
@@ -912,7 +969,8 @@ export class BasteraGameEngine {
         this.realm === 'outskirts_forest' ||
         this.realm === 'outskirts_caves' ||
         this.realm === 'elf_kingdom' ||
-        this.realm === 'raider_guild'
+        this.realm === 'raider_guild' ||
+        this.realm === 'enemy_colosseum'
           ? this.realm
           : 'isekai_town';
       this.enterIsekaiRoom(
@@ -922,7 +980,8 @@ export class BasteraGameEngine {
         targetHub === 'dueling_arena' ||
         targetHub === 'outskirts_forest' ||
         targetHub === 'outskirts_caves' ||
-        targetHub === 'elf_kingdom'
+        targetHub === 'elf_kingdom' ||
+        targetHub === 'enemy_colosseum'
           ? clean.player.x
           : 96,
       );
@@ -1175,16 +1234,18 @@ export class BasteraGameEngine {
         : parsed.target === 'elf_kingdom'
           ? 'Aethelgard Elf Kingdom'
           : parsed.target === 'raider_guild'
-            ? 'Dungeon Raider Guild Bastion'
-            : parsed.target === 'carriage_escort'
-              ? 'Kingdom Royal Highway'
-              : parsed.target === 'seventeen_demon_kings'
-                ? '17 Manhwa Demon Kings Outskirts'
-                : parsed.target === 'demon_king_arena'
-                  ? 'Three Demon Kings Forest'
-                  : parsed.target === 'demon_realm'
-                    ? 'Demon Realm Forest Outskirts'
-                    : 'Goblin Dungeon Forest Outskirts');
+            ? 'PG3D Raider Gun Guild'
+            : parsed.target === 'enemy_colosseum'
+              ? 'Valdris Enemy Country Colosseum'
+              : parsed.target === 'carriage_escort'
+                ? 'Kingdom Royal Highway'
+                : parsed.target === 'seventeen_demon_kings'
+                  ? '17 Manhwa Demon Kings Outskirts'
+                  : parsed.target === 'demon_king_arena'
+                    ? 'Three Demon Kings Forest'
+                    : parsed.target === 'demon_realm'
+                      ? 'Demon Realm Forest Outskirts'
+                      : 'Goblin Dungeon Forest Outskirts');
 
     this.caravanRide = {
       target: parsed.target,
@@ -1226,7 +1287,18 @@ export class BasteraGameEngine {
     if (ride.target === 'raider_guild') {
       this.enterIsekaiRoom('raider_guild', 90);
       gameAudio.playSecretFound();
-      this.showAnnouncement('Arrived at the Dungeon Raider Guild Bastion! Speak to Guildmaster Vexor [F].');
+      this.showAnnouncement('Arrived at the PG3D Raider Gun Guild! Browse 10 Futuristic Guns or meet Expedition Recruiters in town.');
+      this.emitHud(true);
+      return;
+    }
+
+    if (ride.target === 'enemy_colosseum') {
+      this.enterIsekaiRoom('enemy_colosseum', 120);
+      gameAudio.playBattleEncounterStinger();
+      this.showSecretCaption(
+        'VALDRIS ENEMY COUNTRY · BOOS & JEERS!',
+        'Hostile crowds spit insults at your arrival! Visit the 12 Exclusive PG3D Special Guns Bazaar or duel General Varkas [F]!',
+      );
       this.emitHud(true);
       return;
     }
@@ -1481,6 +1553,16 @@ export class BasteraGameEngine {
     this.activeCastBanner = null;
     this.projectiles = [];
     this.elfCutscene = null;
+    const isExpeditionRoom =
+      room === 'expedition_desert' || room === 'expedition_jungle' || room === 'expedition_citadel';
+    if (!isExpeditionRoom) {
+      this.expedition = null;
+    }
+    this.expeditionInviteRecruiter = null;
+    if (room !== 'enemy_colosseum') {
+      this.enemyColosseumDuel = null;
+      this.enemyInsultBanner = null;
+    }
     if (room !== 'raider_dungeon') {
       this.activeRaiderDungeonId = null;
       this.activeRaiderFloor = 1;
@@ -1494,14 +1576,43 @@ export class BasteraGameEngine {
       }
     }
 
-    this.isekaiPlatforms =
-      room === 'raider_guild' ? buildRaiderGuildPlatforms() : buildIsekaiRoomPlatforms(room);
-    this.isekaiInteractables =
-      room === 'raider_guild' ? buildRaiderGuildInteractables() : buildIsekaiRoomInteractables(room);
-    this.isekaiNpcs =
-      room === 'isekai_town'
-        ? createTownNpcs(this.crownUnlocked)
-        : room === 'isekai_guild'
+    if (isExpeditionRoom) {
+      if (!this.expedition) {
+        const rec = this.townRecruiters[0] ?? EXPEDITION_RECRUITERS[0];
+        this.expedition = createInitialExpeditionState(rec, this.player);
+      }
+      this.expedition.biome = room;
+      this.expedition.biomeIndex = EXPEDITION_BIOME_ORDER.indexOf(room) as 0 | 1 | 2;
+      this.expedition.companion.x = Math.max(40, spawnX - 42);
+      this.expedition.companion.y = FLOOR_Y - 30;
+      this.isekaiPlatforms = buildExpeditionPlatforms(room);
+      this.isekaiInteractables = buildExpeditionInteractables(this.expedition);
+      this.isekaiNpcs = [];
+      this.isekaiEnemies = createExpeditionBiomeEnemies(room, this.player);
+    } else if (room === 'isekai_town') {
+      this.townRecruiters = pickRandomExpeditionRecruiters();
+      const recBundle = buildExpeditionTownRecruiterProps(this.townRecruiters);
+      this.isekaiPlatforms = buildIsekaiRoomPlatforms(room);
+      this.isekaiInteractables = [...buildIsekaiRoomInteractables(room), ...recBundle.props];
+      this.isekaiNpcs = [...createTownNpcs(this.crownUnlocked), ...recBundle.npcs];
+    } else if (room === 'enemy_colosseum') {
+      this.isekaiPlatforms = buildIsekaiRoomPlatforms(room);
+      this.isekaiInteractables = buildIsekaiRoomInteractables(room);
+      this.isekaiNpcs = createEnemyColosseumHostiles();
+      this.enemyColosseumDuel = createEnemyColosseumDuel(this.player);
+      this.enemyInsultBanner = ENEMY_COLOSSEUM_INSULTS[0];
+      this.openDialogue('Jeering Valdris Crowd', 'npc', '#ef4444', [
+        ENEMY_COLOSSEUM_INSULTS[0],
+        ENEMY_COLOSSEUM_INSULTS[1],
+        'Use Valdris’s Special Arms Bazaar [F] to buy 12 Exclusive PG3D Special Guns, then enter the East Arena to duel General Varkas!',
+      ]);
+    } else {
+      this.isekaiPlatforms =
+        room === 'raider_guild' ? buildRaiderGuildPlatforms() : buildIsekaiRoomPlatforms(room);
+      this.isekaiInteractables =
+        room === 'raider_guild' ? buildRaiderGuildInteractables() : buildIsekaiRoomInteractables(room);
+      this.isekaiNpcs =
+        room === 'isekai_guild'
           ? createGuildNpcs(this.crownUnlocked)
           : room === 'isekai_wardrobe'
             ? createWardrobeNpcs()
@@ -1514,6 +1625,7 @@ export class BasteraGameEngine {
                   : room === 'raider_guild'
                     ? createRaiderGuildNpcs(this.raiderRank)
                     : [];
+    }
 
     if (room === 'outskirts_forest' || room === 'outskirts_caves') {
       this.isekaiEnemies = createOutskirtsAmbientEnemies(room, this.player.level);
@@ -1822,6 +1934,135 @@ export class BasteraGameEngine {
     this.emitHud(true);
   }
 
+  public acceptExpedition(recruiterId?: string): void {
+    const rec =
+      EXPEDITION_RECRUITERS.find((r) => r.id === (recruiterId ?? this.expeditionInviteRecruiter?.id)) ??
+      this.townRecruiters[0] ??
+      EXPEDITION_RECRUITERS[0];
+    this.expeditionInviteRecruiter = null;
+    this.expedition = createInitialExpeditionState(rec, this.player);
+    this.enterIsekaiRoom('expedition_desert', 120);
+    gameAudio.playBattleEncounterStinger();
+    this.showSecretCaption(
+      `GRAND EXPEDITION: ${EXPEDITION_BIOMES.expedition_desert.name.toUpperCase()}`,
+      `Companion: ${rec.name} (${rec.gender === 'female' ? 'Romanceable Ally' : 'Sworn Comrade'}) · Solve 3 Runes, rescue 3 Princesses -> Instant S-Rank!`,
+    );
+    this.openDialogue(rec.name, 'npc', rec.cloakColor, [
+      ...rec.introLines,
+      'Light all 3 Ancient Runes along the desert to draw out the colossal Sandworm Queen & free Princess #1!',
+    ]);
+    this.emitHud(true);
+  }
+
+  public declineExpeditionInvite(): void {
+    this.expeditionInviteRecruiter = null;
+    this.emitHud(true);
+  }
+
+  public sleepAtCampfire(): void {
+    if (!this.expedition) return;
+    const res = sleepAtExpeditionCampfire(this.expedition, this.player);
+    if (!res.rested) {
+      this.showAnnouncement(res.dialogue[0]);
+      return;
+    }
+    const dayInfo = getIsekaiDayNightState(this.isekaiClockSeconds);
+    if (dayInfo.isNight) {
+      const period = ISEKAI_DAY_NIGHT_PERIOD;
+      const curCycleStart = Math.floor(this.isekaiClockSeconds / period) * period;
+      this.isekaiClockSeconds = curCycleStart + period + 12;
+    }
+    this.isekaiInteractables = buildExpeditionInteractables(this.expedition);
+    gameAudio.playSecretFound();
+    this.spawnBurst(this.player.x + 8, this.player.y + 8, 22, res.romantic ? '#f472b6' : '#fbbf24');
+    this.showSecretCaption(
+      res.romantic ? 'STARLIGHT CAMPFIRE BOND' : 'CAMPFIRE REST UNTIL DAWN',
+      res.dialogue[1],
+    );
+    this.openDialogue(this.expedition.companion.spec.name, 'npc', this.expedition.companion.spec.cloakColor, res.dialogue);
+    this.emitHud(true);
+  }
+
+  public advanceExpeditionBiome(): void {
+    if (!this.expedition) return;
+    const exp = this.expedition;
+    if (!exp.princessRescuedInBiome) {
+      this.showAnnouncement('Rescue the Princess of this biome first!');
+      return;
+    }
+    if (exp.biomeIndex < 2) {
+      const nextIdx = (exp.biomeIndex + 1) as 0 | 1 | 2;
+      const nextBiome = EXPEDITION_BIOME_ORDER[nextIdx];
+      exp.biomeIndex = nextIdx;
+      exp.biome = nextBiome;
+      exp.biomeBossSpawned = false;
+      exp.biomeBossDefeated = false;
+      exp.princessRescuedInBiome = false;
+      exp.puzzle = createExpeditionPuzzle(nextBiome);
+      exp.traps = createExpeditionTraps(nextBiome);
+      exp.mysteries = createExpeditionMysteries(nextBiome);
+      exp.ambushesTriggered = [];
+      exp.campfireDeployed = false;
+      this.enterIsekaiRoom(nextBiome, 110);
+      gameAudio.playSecretFound();
+      const meta = EXPEDITION_BIOMES[nextBiome];
+      this.showSecretCaption(
+        `BIOME ${nextIdx + 1}/3 · ${meta.name.toUpperCase()}`,
+        meta.subtitle,
+      );
+      this.emitHud(true);
+      return;
+    }
+
+    // Completed all 3 Biomes & Rescued all 3 Princesses -> Instant S-Rank!
+    const summary = finishExpeditionSuccess(this.guildRank, this.inventory, this.player);
+    this.guildRank = summary.nextRank;
+    this.rankMissionsCompleted = 0;
+    this.crownUnlocked = true;
+    this.player.customization.crownStyle = 'solaris_gold';
+    this.player.customization.crownEquipped = true;
+    exp.completed = true;
+    const compName = exp.companion.spec.name;
+    const romantic = exp.companion.spec.gender === 'female' && exp.romanceStage > 0;
+    this.expedition = null;
+    this.enterIsekaiRoom('isekai_town', 478);
+    gameAudio.playSecretFound();
+    this.spawnBurst(this.player.x + 8, this.player.y, 36, '#fbbf24');
+    this.showSecretCaption(
+      'GRAND EXPEDITION COMPLETE · AUTO S-RANK!',
+      `All 3 Princesses rescued with ${compName}! +${summary.rewardGold}G · +${summary.rewardMagicStones} ◆ Magic Stones · S-Rank Crown Awarded!`,
+    );
+    this.openDialogue(compName, 'throne', '#fbbf24', [
+      romantic
+        ? `We saved every single Princess across all three realms—and honestly, fighting by your side was my favorite part. Here's to our S-Rank future together!`
+        : `Desert sandworms, jungle snares, and eclipse ruins couldn't stop us! All three Princesses are home—you've officially earned S-Rank!`,
+      `Reward Claimed: S-Rank Guild Badge, Royal Crown, +${summary.rewardGold}G, and +${summary.rewardMagicStones} ◆ Magic Stones!`,
+    ]);
+    void this.saveCurrentGame('autosave', true);
+    this.emitHud(true);
+  }
+
+  public startEnemyColosseumDuel(): void {
+    if (this.realm !== 'enemy_colosseum' || !this.enemyColosseumDuel) return;
+    if (this.enemyColosseumDuel.defeated) {
+      this.showAnnouncement('General Varkas has already been defeated! Browse Valdris Special PG3D Guns or return home.');
+      return;
+    }
+    this.enemyColosseumDuel.duelStarted = true;
+    if (this.player.x < 1260) {
+      this.player.x = 1340;
+      this.player.y = FLOOR_Y - this.player.h;
+      this.player.facing = 1;
+    }
+    gameAudio.playBattleEncounterStinger();
+    this.enemyInsultBanner = '“Valdris Crowd: CUT THE SOLARIS INTRUDER TO RIBBONS, GENERAL VARKAS!”';
+    this.showSecretCaption(
+      'ENEMY COLOSSEUM DUEL BEGINS!',
+      `General Varkas (${this.enemyColosseumDuel.maxHp} HP) draws his Valdris Greatsword amidst deafening jeers!`,
+    );
+    this.emitHud(true);
+  }
+
   public setTrackedSideQuest(questId: SideQuestId | null): void {
     this.trackedSideQuestId = questId;
     this.emitHud(true);
@@ -1926,6 +2167,18 @@ export class BasteraGameEngine {
           : `Requires ${mission.rankReq}-Rank Badge (current: ${this.guildRank}-Rank).`;
       this.showAnnouncement(msg);
       return { ok: false, reason: msg };
+    }
+
+    if (mission.realm === 'enemy_colosseum') {
+      this.acceptedMissionId = null;
+      this.enterIsekaiRoom('enemy_colosseum', 120);
+      gameAudio.playBattleEncounterStinger();
+      this.showSecretCaption(
+        'VALDRIS ENEMY COUNTRY · BOOS & JEERS!',
+        'Hostile crowds spit insults at your arrival! Visit the 12 Exclusive PG3D Special Guns Bazaar or duel General Varkas [F]!',
+      );
+      this.emitHud(true);
+      return { ok: true };
     }
 
     this.realm = mission.realm;
@@ -2575,6 +2828,14 @@ export class BasteraGameEngine {
         rb.hitFlash = 0.14;
         this.spawnFloatingText(bx, rb.y - 8, `${damage}`, primaryColor);
         if (rb.hp <= 0) this.completeRaiderDungeonVictory();
+      }
+    }
+    if (this.realm === 'enemy_colosseum' && this.enemyColosseumDuel && !this.enemyColosseumDuel.defeated && this.enemyColosseumDuel.duelStarted) {
+      const ed = this.enemyColosseumDuel;
+      const ex = ed.x + ed.w / 2;
+      const ey = ed.y + ed.h / 2;
+      if (Math.hypot(ex - cx, ey - cy) <= radius + 26) {
+        this.damageEnemyColosseumBoss(damage, (Math.sign(ex - cx) || this.player.facing) * 80);
       }
     }
   }
@@ -4315,6 +4576,25 @@ export class BasteraGameEngine {
       }
     }
 
+    if (
+      this.realm === 'enemy_colosseum' &&
+      this.enemyColosseumDuel &&
+      !this.enemyColosseumDuel.defeated &&
+      this.enemyColosseumDuel.duelStarted
+    ) {
+      const ed = this.enemyColosseumDuel;
+      const edKey = 'enemy_colosseum_boss';
+      if ((isSkill || !this.meleeHitIds.has(edKey)) && rectsOverlap(hb.x, hb.y, hb.w, hb.h, ed.x, ed.y, ed.w, ed.h)) {
+        if (!isSkill) this.meleeHitIds.add(edKey);
+        this.damageEnemyColosseumBoss(dmg, kb * 0.45);
+        if (weapon.specialEffect === 'lifesteal' && !isSkill) {
+          const heal = Math.max(2, Math.round(dmg * 0.15));
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+        }
+        landedHit = true;
+      }
+    }
+
     if (landedHit) {
       this.hitstopTimer = 0.04;
       this.trauma = Math.min(1, this.trauma + 0.32);
@@ -4437,6 +4717,12 @@ export class BasteraGameEngine {
           this.raiderDemonicBoss.y + this.raiderDemonicBoss.h / 2,
         );
       }
+      if (this.realm === 'enemy_colosseum' && this.enemyColosseumDuel && !this.enemyColosseumDuel.defeated && this.enemyColosseumDuel.duelStarted) {
+        checkCandidate(
+          this.enemyColosseumDuel.x + this.enemyColosseumDuel.w / 2,
+          this.enemyColosseumDuel.y + this.enemyColosseumDuel.h / 2,
+        );
+      }
       if (tx === null || ty === null) return;
       const len = Math.max(1, Math.hypot(tx - px, ty - py));
       dirX = (tx - px) / len;
@@ -4464,31 +4750,31 @@ export class BasteraGameEngine {
     chunks: GeneratedChunk[],
     maxRange = 420,
   ): {
-    kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss';
+    kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss' | 'enemy_colosseum_boss';
     x: number;
     y: number;
     w: number;
     h: number;
-    ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity;
+    ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity | EnemyColosseumDuelState;
   } | null {
     const px = this.player.x + this.player.w / 2;
     let bestDist = maxRange;
     let best: {
-      kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss';
+      kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss' | 'enemy_colosseum_boss';
       x: number;
       y: number;
       w: number;
       h: number;
-      ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity;
+      ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity | EnemyColosseumDuelState;
     } | null = null;
 
     const consider = (
-      kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss',
+      kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss' | 'enemy_colosseum_boss',
       x: number,
       y: number,
       w: number,
       h: number,
-      ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity,
+      ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity | EnemyColosseumDuelState,
     ) => {
       const dist = Math.hypot(x + w / 2 - px, y + h / 2 - (this.player.y + this.player.h / 2));
       if (dist <= bestDist) {
@@ -4525,13 +4811,23 @@ export class BasteraGameEngine {
         this.raiderDemonicBoss,
       );
     }
+    if (this.realm === 'enemy_colosseum' && this.enemyColosseumDuel && !this.enemyColosseumDuel.defeated && this.enemyColosseumDuel.duelStarted) {
+      consider(
+        'enemy_colosseum_boss',
+        this.enemyColosseumDuel.x,
+        this.enemyColosseumDuel.y,
+        this.enemyColosseumDuel.w,
+        this.enemyColosseumDuel.h,
+        this.enemyColosseumDuel,
+      );
+    }
     return best;
   }
 
   private applyDirectStandHit(
     target: {
-      kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss';
-      ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity;
+      kind: 'enemy' | 'isekai_enemy' | 'boss' | 'duel' | 'raid' | 'demon_king' | 'raider_boss' | 'enemy_colosseum_boss';
+      ref: EnemyState | ActiveBoss | ActiveArenaDuel | ActiveTownRaid | DemonKingEntity | RaiderDemonicBossEntity | EnemyColosseumDuelState;
     },
     dmg: number,
     kb: number,
@@ -4584,6 +4880,8 @@ export class BasteraGameEngine {
       rb.vx = kb * 0.28;
       this.spawnFloatingText(rb.x + rb.w / 2, rb.y - 14, label, color);
       if (rb.hp <= 0) this.completeRaiderDungeonVictory();
+    } else if (target.kind === 'enemy_colosseum_boss') {
+      this.damageEnemyColosseumBoss(dmg, kb * 0.35);
     }
   }
 
@@ -4966,6 +5264,19 @@ export class BasteraGameEngine {
       }
     }
 
+    if (
+      this.realm === 'enemy_colosseum' &&
+      this.enemyColosseumDuel &&
+      !this.enemyColosseumDuel.defeated &&
+      this.enemyColosseumDuel.duelStarted
+    ) {
+      const ed = this.enemyColosseumDuel;
+      if (rectsOverlap(zoneX, zoneY, zoneW, zoneH, ed.x, ed.y, ed.w, ed.h)) {
+        this.damageEnemyColosseumBoss(dmg, kb * 0.3);
+        landedHit = true;
+      }
+    }
+
     if (landedHit) {
       this.trauma = Math.min(1, this.trauma + 0.16);
       gameAudio.playHit(true);
@@ -5095,6 +5406,22 @@ export class BasteraGameEngine {
       }
     }
 
+    if (
+      this.realm === 'enemy_colosseum' &&
+      this.enemyColosseumDuel &&
+      !this.enemyColosseumDuel.defeated &&
+      this.enemyColosseumDuel.duelStarted
+    ) {
+      const ed = this.enemyColosseumDuel;
+      if (rectsOverlap(zoneX, zoneY, zoneW, zoneH, ed.x, ed.y, ed.w, ed.h)) {
+        this.damageEnemyColosseumBoss(
+          dmg,
+          Math.sign(ed.x + ed.w / 2 - (this.player.x + 8) || this.player.facing) * 32,
+        );
+        landedHit = true;
+      }
+    }
+
     if (landedHit) {
       this.trauma = Math.min(1, this.trauma + 0.15);
       gameAudio.playHit(true);
@@ -5104,22 +5431,25 @@ export class BasteraGameEngine {
 
   private tryInteract(): void {
     if (this.realm !== 'citadel') {
-      for (const prop of this.isekaiInteractables) {
-        if (
-          rectsOverlap(
-            this.player.x - 14,
-            this.player.y - 8,
-            this.player.w + 28,
-            this.player.h + 16,
-            prop.x,
-            prop.y,
-            prop.w,
-            prop.h,
-          )
-        ) {
-          this.activateIsekaiInteractable(prop);
-          return;
-        }
+      const px = this.player.x + this.player.w / 2;
+      const matches = this.isekaiInteractables.filter((prop) =>
+        rectsOverlap(
+          this.player.x - 14,
+          this.player.y - 8,
+          this.player.w + 28,
+          this.player.h + 16,
+          prop.x,
+          prop.y,
+          prop.w,
+          prop.h,
+        ),
+      );
+      if (matches.length > 0) {
+        matches.sort(
+          (a, b) => Math.abs(a.x + a.w / 2 - px) - Math.abs(b.x + b.w / 2 - px),
+        );
+        this.activateIsekaiInteractable(matches[0]);
+        return;
       }
       for (const npc of this.isekaiNpcs) {
         if (Math.abs(this.player.x - npc.x) < 34) {
@@ -5386,6 +5716,111 @@ export class BasteraGameEngine {
           'Keep your mouth shut inside Solaris walls, Knight—our sins paid your gold in full.',
         ]);
       }
+    } else if (prop.kind === 'expedition_recruiter') {
+      const rec =
+        EXPEDITION_RECRUITERS.find((r) => r.id === prop.recruiterId) ?? this.townRecruiters[0];
+      this.expeditionInviteRecruiter = rec;
+      gameAudio.playSecretFound();
+      if (this.uiCallbacks.onOpenExpeditionInvite) {
+        this.emitHud(true);
+        this.uiCallbacks.onOpenExpeditionInvite();
+      } else {
+        this.acceptExpedition(rec.id);
+      }
+    } else if (prop.kind === 'expedition_puzzle_switch' && this.expedition) {
+      if (!prop.activated && typeof prop.puzzleIndex === 'number') {
+        prop.activated = true;
+        const puz = this.expedition.puzzle;
+        if (!puz.activatedIndices.includes(prop.puzzleIndex)) {
+          puz.activatedIndices.push(prop.puzzleIndex);
+        }
+        gameAudio.playSecretFound();
+        this.spawnBurst(prop.x + prop.w / 2, prop.y + 10, 20, '#38bdf8');
+        if (puz.activatedIndices.length >= puz.requiredCount) {
+          puz.solved = true;
+          this.spawnFloatingText(prop.x + 12, prop.y - 16, 'SEAL BROKEN! BOSS AWAKENS!', '#fbbf24');
+          this.showSecretCaption(
+            `${puz.title.toUpperCase()} SOLVED!`,
+            'The biome Final Boss & Caged Princess Sanctum ahead are now unsealed!',
+          );
+        } else {
+          this.showAnnouncement(
+            `Rune Activated (${puz.activatedIndices.length}/${puz.requiredCount}): ${puz.hint}`,
+          );
+        }
+        this.isekaiInteractables = buildExpeditionInteractables(this.expedition);
+        this.emitHud(true);
+      }
+    } else if (prop.kind === 'expedition_mystery_relic' && this.expedition) {
+      const log = this.expedition.mysteries.find((m) => m.id === prop.mysteryId);
+      if (log && !log.discovered) {
+        log.discovered = true;
+        prop.activated = true;
+        this.player.gold += log.rewardGold;
+        this.player.magicStones = (this.player.magicStones ?? 0) + log.rewardMagicStones;
+        gameAudio.playSecretFound();
+        this.spawnBurst(prop.x + 12, prop.y + 10, 22, '#a855f7');
+        this.spawnFloatingText(prop.x + 12, prop.y - 14, `+${log.rewardMagicStones} ◆ MAGIC STONES!`, '#22d3ee');
+        this.showSecretCaption(`MYSTERY DISCOVERED: ${log.title}`, `+${log.rewardGold}G · +${log.rewardMagicStones} ◆ Magic Stones`);
+        this.openDialogue(log.title, 'secret', '#a855f7', [log.lore]);
+        this.isekaiInteractables = buildExpeditionInteractables(this.expedition);
+        this.emitHud(true);
+      }
+    } else if (prop.kind === 'expedition_campfire') {
+      this.sleepAtCampfire();
+    } else if (prop.kind === 'expedition_princess_cage' && this.expedition) {
+      if (!this.expedition.biomeBossDefeated) {
+        this.showAnnouncement('Defeat the Biome Final Boss first to shatter the Royal Cage!');
+        return;
+      }
+      if (!this.expedition.princessRescuedInBiome) {
+        this.expedition.princessRescuedInBiome = true;
+        this.expedition.princessesRescued += 1;
+        this.player.gold += 350;
+        this.player.magicStones = (this.player.magicStones ?? 0) + 4;
+        const meta = EXPEDITION_BIOMES[this.expedition.biome];
+        gameAudio.playSecretFound();
+        this.spawnBurst(prop.x + prop.w / 2, prop.y + 18, 28, '#f472b6');
+        this.showSecretCaption(
+          `${meta.princessName.toUpperCase()} RESCUED (${this.expedition.princessesRescued}/3)!`,
+          '+350G · +4 ◆ Magic Stones! Step into the East Horizon Portal [F] to continue!',
+        );
+        this.openDialogue(meta.princessName, 'throne', '#f472b6', [
+          `Thank you, brave Hero and ${this.expedition.companion.spec.name}!`,
+          this.expedition.princessesRescued >= 3
+            ? 'All three Princesses are now safe! Step through the Golden Return Gate to claim your S-Rank!'
+            : 'My sisters are trapped in the next ruined lands ahead—hurry through the East Portal!',
+        ]);
+        this.isekaiInteractables = buildExpeditionInteractables(this.expedition);
+        this.emitHud(true);
+      }
+    } else if (prop.kind === 'expedition_next_biome_gate') {
+      this.advanceExpeditionBiome();
+    } else if (prop.kind === 'enemy_country_gun_shop') {
+      gameAudio.playSecretFound();
+      this.uiCallbacks.onOpenEnemyCountryShop?.();
+    } else if (prop.kind === 'enemy_colosseum_gate') {
+      this.startEnemyColosseumDuel();
+    } else if (prop.kind === 'enemy_country_return') {
+      gameAudio.playSecretFound();
+      this.enterIsekaiRoom('isekai_town', 478);
+      this.showAnnouncement('Returned safely from Valdris Enemy Country to Solaris Town.');
+    } else if (prop.kind === 'chest') {
+      if (prop.activated || this.openedChests.has(prop.id)) {
+        this.showAnnouncement('Contraband chest already looted.');
+        return;
+      }
+      prop.activated = true;
+      this.openedChests.add(prop.id);
+      this.player.gold += 120;
+      this.player.magicStones = (this.player.magicStones ?? 0) + 5;
+      gameAudio.playSecretFound();
+      this.spawnBurst(prop.x + 12, prop.y + 8, 20, '#22d3ee');
+      this.openDialogue(prop.speaker, 'secret', '#22d3ee', [
+        ...prop.dialogue,
+        '+120G & +5 ◆ Magic Stones looted!',
+      ]);
+      this.emitHud(true);
     } else {
       this.openDialogue(prop.label, 'npc', '#fbbf24', prop.dialogue);
     }
@@ -5588,6 +6023,30 @@ export class BasteraGameEngine {
         `+${stones} MAGIC STONE${stones > 1 ? 'S' : ''}`,
         '#22d3ee',
       );
+    } else if (
+      this.realm === 'expedition_desert' ||
+      this.realm === 'expedition_jungle' ||
+      this.realm === 'expedition_citadel'
+    ) {
+      const stones = enemy.isDungeonBoss ? 5 : enemy.archetype === 'giant_sandworm' ? 2 : 1;
+      this.player.magicStones = (this.player.magicStones ?? 0) + stones;
+      this.spawnFloatingText(
+        enemy.x + enemy.w / 2,
+        enemy.y - 24,
+        `+${stones} ◆ MAGIC STONE${stones > 1 ? 'S' : ''}`,
+        '#22d3ee',
+      );
+      if (enemy.isDungeonBoss && this.expedition) {
+        this.expedition.biomeBossDefeated = true;
+        this.isekaiInteractables = buildExpeditionInteractables(this.expedition);
+        const meta = EXPEDITION_BIOMES[this.expedition.biome];
+        gameAudio.playSecretFound();
+        this.spawnBurst(enemy.x + enemy.w / 2, enemy.y + 18, 28, '#fbbf24');
+        this.showSecretCaption(
+          `${meta.bossName.toUpperCase()} VANQUISHED!`,
+          `Unseal & free ${meta.princessName} from her Royal Cage [F]!`,
+        );
+      }
     }
 
     if (enemy.sideQuestId) {
@@ -6878,13 +7337,28 @@ export class BasteraGameEngine {
       return;
     }
 
+    // 0c. Valdris Enemy Country Colosseum Duel & Jeering Crowd
+    if (this.realm === 'enemy_colosseum') {
+      this.stepEnemyColosseumCombat(dt, frozen);
+      return;
+    }
+
     const mission = this.activeMissionId
       ? GUILD_MISSIONS.find((m) => m.id === this.activeMissionId)
       : null;
     const isOutskirtsZone = this.realm === 'outskirts_forest' || this.realm === 'outskirts_caves';
     const isElfAmbush = this.realm === 'elf_kingdom' && this.elfKingdomStage === 'ambush_active';
     const isRaiderDungeon = this.realm === 'raider_dungeon';
-    if (!mission && !isOutskirtsZone && !isElfAmbush && !isRaiderDungeon) return;
+    const isExpedition =
+      (this.realm === 'expedition_desert' ||
+        this.realm === 'expedition_jungle' ||
+        this.realm === 'expedition_citadel') &&
+      Boolean(this.expedition);
+    if (!mission && !isOutskirtsZone && !isElfAmbush && !isRaiderDungeon && !isExpedition) return;
+
+    if (isExpedition) {
+      this.stepExpeditionCombat(dt, frozen);
+    }
 
     // 1. Update Carriage Escort progress, burning oil zones & coordinated bandit waves (B-Rank Escorts)
     if (this.realm === 'carriage_escort' && this.carriageEscort) {
@@ -7607,8 +8081,334 @@ export class BasteraGameEngine {
       completed = this.demonKings.length > 0 && this.demonKings.every((dk) => dk.defeated || dk.hp <= 0);
     }
 
-    if (completed) {
+    if (completed && mission) {
       this.onIsekaiMissionComplete(mission.id);
+    }
+  }
+
+  private damageEnemyColosseumBoss(damage: number, knockbackX: number): void {
+    const d = this.enemyColosseumDuel;
+    if (!d || d.defeated || !d.duelStarted) return;
+    const isParry = d.parryTimer > 0;
+    const finalDmg = isParry ? Math.max(1, Math.round(damage * 0.45)) : Math.max(1, Math.round(damage));
+    d.hp = Math.max(0, d.hp - finalDmg);
+    d.hitFlash = 0.14;
+    d.vx = knockbackX * (isParry ? 0.2 : 0.5);
+    this.spawnFloatingText(
+      d.x + d.w / 2,
+      d.y - 10,
+      isParry ? `PARRY ${finalDmg}` : `${finalDmg}`,
+      isParry ? '#67e8f9' : '#fde047',
+    );
+    this.spawnBurst(d.x + d.w / 2, d.y + 18, isParry ? 6 : 10, '#f43f5e');
+
+    // Automatic signature sword skill every 12% HP drop!
+    const hpPct = (d.hp / Math.max(1, d.maxHp)) * 100;
+    if (d.hp > 0 && hpPct <= d.lastSkillThresholdPct - 12) {
+      d.lastSkillThresholdPct = Math.floor(hpPct / 12) * 12;
+      const skills = ['VALDRIS GUILLOTINE!', 'CRIMSON COLOSSEUM TEMPEST!', 'IRONBLADE CLEAVE!'];
+      const chosen = skills[Math.abs(Math.floor(d.lastSkillThresholdPct / 12)) % skills.length];
+      d.activeSkillBanner = `${d.bossName}: ${chosen}`;
+      d.activeSkillTimer = 1.65;
+      this.trauma = Math.min(1, this.trauma + 0.35);
+      for (let k = -1; k <= 1; k++) {
+        this.projectiles.push({
+          id: `ec_burst_${this.simTime}_${k}`,
+          x: d.x + d.w / 2,
+          y: d.y + 18,
+          vx: (k === 0 ? d.facing : k) * 235,
+          vy: k === 0 ? -40 : 0,
+          radius: 8,
+          damage: Math.round(d.attackDamage * 0.9),
+          fromPlayer: false,
+          color: '#fb7185',
+          life: 1.6,
+          kind: 'slash_wave',
+        });
+      }
+      this.purpleFlameZones.push({
+        id: `ec_z_${this.simTime}`,
+        x: Math.max(1340, Math.min(2100, this.player.x - 28)),
+        y: FLOOR_Y - 56,
+        w: 56,
+        h: 56,
+        life: 1.4,
+        maxLife: 1.4,
+        damage: d.attackDamage,
+        kind: 'abyssal_nova',
+        hasHit: false,
+      });
+      gameAudio.playSkill('candlefire_wave');
+    }
+
+    if (d.hp <= 0) {
+      d.defeated = true;
+      d.active = false;
+      this.player.gold += 900;
+      this.player.magicStones = (this.player.magicStones ?? 0) + 4;
+      this.player.statPoints += 4;
+      if (this.activeMissionId === 'c_enemy_colosseum_duel') {
+        const promo = promoteGuildRankAfterMission(
+          this.guildRank,
+          'c_enemy_colosseum_duel',
+          this.inventory,
+          this.bRankEscortsCompleted,
+          this.rankMissionsCompleted,
+        );
+        this.guildRank = promo.nextRank;
+        this.rankMissionsCompleted = promo.nextRankMissionsCompleted;
+        this.activeMissionId = null;
+      }
+      gameAudio.playSecretFound();
+      this.spawnBurst(d.x + d.w / 2, d.y + 18, 28, '#fbbf24');
+      this.showSecretCaption(
+        'GENERAL VARKAS DEFEATED!',
+        '+900G · +4 ◆ Magic Stones · Valdris 12 Special Guns Bazaar awaits before returning!',
+      );
+      this.emitHud(true);
+    }
+  }
+
+  private stepEnemyColosseumCombat(dt: number, frozen: boolean): void {
+    for (let i = this.purpleFlameZones.length - 1; i >= 0; i--) {
+      const z = this.purpleFlameZones[i];
+      if (!frozen) z.life -= dt;
+      if (
+        !z.hasHit &&
+        rectsOverlap(z.x + 2, z.y + 8, z.w - 4, z.h - 8, this.player.x, this.player.y, this.player.w, this.player.h)
+      ) {
+        z.hasHit = true;
+        this.damagePlayer(z.damage, this.player.facing * -95);
+      }
+      if (z.life <= 0) this.purpleFlameZones.splice(i, 1);
+    }
+
+    const d = this.enemyColosseumDuel;
+    if (!d || !d.duelStarted || d.defeated || d.hp <= 0) return;
+
+    d.hitFlash = Math.max(0, d.hitFlash - dt);
+    d.parryTimer = Math.max(0, d.parryTimer - dt);
+    d.dashTimer = Math.max(0, d.dashTimer - dt);
+    if (d.activeSkillTimer > 0) {
+      d.activeSkillTimer = Math.max(0, d.activeSkillTimer - dt);
+      if (d.activeSkillTimer <= 0) d.activeSkillBanner = null;
+    }
+    if (frozen) return;
+
+    d.attackCooldown = Math.max(0, d.attackCooldown - dt);
+    d.skillCooldown = Math.max(0, d.skillCooldown - dt);
+    d.stateTimer = Math.max(0, d.stateTimer - dt);
+
+    const dx = this.player.x - d.x;
+    const dist = Math.abs(dx);
+    d.facing = dx >= 0 ? 1 : -1;
+
+    if (d.state === 'idle' || d.state === 'approach') {
+      if (dist > 44) {
+        d.state = 'approach';
+        d.vx = d.facing * 112;
+        d.walkCycle += dt * 10;
+      } else if (d.attackCooldown <= 0) {
+        d.state = 'windup';
+        d.stateTimer = 0.28;
+        d.vx = 0;
+      } else if (d.skillCooldown <= 0) {
+        d.skillCooldown = 3.2;
+        d.activeSkillBanner = `${d.bossName}: VALDRIS CRESCENT SLASH!`;
+        d.activeSkillTimer = 1.4;
+        this.projectiles.push({
+          id: `ec_cres_${this.simTime}`,
+          x: d.x + d.w / 2,
+          y: d.y + 18,
+          vx: d.facing * 240,
+          vy: 0,
+          radius: 7,
+          damage: d.attackDamage,
+          fromPlayer: false,
+          color: '#fb7185',
+          life: 1.5,
+          kind: 'slash_wave',
+        });
+      } else if (d.hp < d.maxHp * 0.5 && Math.random() < dt * 0.8) {
+        d.state = 'parry';
+        d.parryTimer = 0.75;
+        d.stateTimer = 0.75;
+      }
+    } else if (d.state === 'windup' && d.stateTimer <= 0) {
+      d.state = 'attack';
+      d.stateTimer = 0.22;
+      d.dashTimer = 0.22;
+      d.vx = d.facing * 170;
+      if (dist < 60 && Math.abs(this.player.y - d.y) < 56) {
+        this.damagePlayer(d.attackDamage, d.facing * 145);
+      }
+    } else if (d.state === 'attack' && d.stateTimer <= 0) {
+      d.state = 'recover';
+      d.stateTimer = 0.55;
+      d.attackCooldown = 0.75;
+    } else if ((d.state === 'recover' || d.state === 'parry') && d.stateTimer <= 0) {
+      d.state = 'approach';
+    }
+
+    d.x = Math.max(1340, Math.min(2130, d.x + d.vx * dt));
+    d.vx *= 0.86;
+  }
+
+  private stepExpeditionCombat(dt: number, frozen: boolean): void {
+    const exp = this.expedition;
+    if (!exp) return;
+    const meta = EXPEDITION_BIOMES[exp.biome];
+
+    syncExpeditionCompanionStats(exp.companion, this.player);
+    const dayNight = getIsekaiDayNightState(this.isekaiClockSeconds);
+    const campTick = stepCompanionRespawnAndNightCamp(exp, this.player, dayNight.isNight, dt);
+    if (campTick.deployedCamp) {
+      this.isekaiInteractables = buildExpeditionInteractables(exp);
+      this.showAnnouncement(`${exp.companion.spec.name} lit a Fire Camp! Rest before advancing!`);
+    }
+    if (campTick.revived) {
+      this.showAnnouncement(`${exp.companion.spec.name} recovered from KO and rejoined combat!`);
+    }
+
+    // Step ground traps
+    for (const trap of exp.traps) {
+      trap.cooldownTimer = Math.max(0, trap.cooldownTimer - dt);
+      trap.activePhase += dt * 3;
+      if (
+        !frozen &&
+        trap.cooldownTimer <= 0 &&
+        rectsOverlap(trap.x, trap.y, trap.w, trap.h, this.player.x, this.player.y, this.player.w, this.player.h)
+      ) {
+        trap.cooldownTimer = 2.6;
+        this.damagePlayer(trap.damage, -this.player.facing * 95);
+        this.spawnFloatingText(this.player.x + 8, this.player.y - 12, `TRAP -${trap.damage}`, '#f87171');
+        this.spawnBurst(trap.x + trap.w / 2, trap.y, 10, '#f97316');
+      }
+    }
+
+    // Trigger mid-biome monster ambushes
+    meta.ambushXs.forEach((ax, idx) => {
+      if (!exp.ambushesTriggered.includes(idx) && this.player.x >= ax) {
+        exp.ambushesTriggered.push(idx);
+        this.isekaiEnemies.push(...createExpeditionAmbushWave(exp.biome, idx, this.player));
+        this.trauma = Math.min(1, this.trauma + 0.28);
+        this.showAnnouncement(`⚠ AMBUSH! Monsters spring from the ${meta.name}!`);
+      }
+    });
+
+    // Spawn Final Biome Boss once all 3 Puzzle Runes are activated
+    if (!exp.biomeBossSpawned && exp.puzzle.solved) {
+      exp.biomeBossSpawned = true;
+      const boss = createExpeditionBiomeBoss(exp.biome, this.player);
+      this.isekaiEnemies.push(boss);
+      this.isekaiInteractables = buildExpeditionInteractables(exp);
+      this.trauma = Math.min(1, this.trauma + 0.45);
+      gameAudio.playMegaGlitchCrash();
+      this.showSecretCaption(`BIOME BOSS AWAKENS!`, `${boss.name} guards ${meta.princessName}!`);
+    }
+
+    // Step Companion AI (stat-matched damage + 3 skills + 180s KO timer)
+    const comp = exp.companion;
+    comp.hitFlash = Math.max(0, comp.hitFlash - dt);
+    comp.slashBurstTimer = Math.max(0, comp.slashBurstTimer - dt);
+    if (comp.calloutTimer > 0) {
+      comp.calloutTimer = Math.max(0, comp.calloutTimer - dt);
+      if (comp.calloutTimer <= 0) comp.callout = null;
+    }
+
+    if (!comp.dead && !frozen) {
+      comp.attackCooldown = Math.max(0, comp.attackCooldown - dt);
+      comp.skillCooldown = Math.max(0, comp.skillCooldown - dt);
+      comp.healCooldown = Math.max(0, comp.healCooldown - dt);
+
+      if (this.player.hp < this.player.maxHp * 0.55 && comp.healCooldown <= 0) {
+        comp.healCooldown = 12;
+        const healAmt = Math.max(24, Math.round(this.player.maxHp * 0.22));
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmt);
+        comp.lastSkillName = comp.spec.skillNames[1];
+        comp.callout = `${comp.spec.skillNames[1]} (+${healAmt} HP)!`;
+        comp.calloutTimer = 2.6;
+        this.spawnFloatingText(this.player.x + 8, this.player.y - 14, `+${healAmt} HP`, '#4ade80');
+        this.spawnBurst(this.player.x + 8, this.player.y + 10, 12, '#4ade80');
+      }
+
+      const liveEnemies = this.isekaiEnemies.filter((e) => e.state !== 'ko' && e.hp > 0);
+      const nearest = liveEnemies.sort((a, b) => Math.abs(a.x - comp.x) - Math.abs(b.x - comp.x))[0];
+
+      if (nearest) {
+        const dx = nearest.x + nearest.w / 2 - (comp.x + 8);
+        const dist = Math.abs(dx);
+        comp.facing = dx >= 0 ? 1 : -1;
+        if (dist > 36) {
+          comp.vx = comp.facing * 124;
+          comp.walkCycle += dt * 10;
+        } else {
+          comp.vx *= 0.72;
+        }
+        if (comp.attackCooldown <= 0 && dist < 64) {
+          comp.attackCooldown = 0.72;
+          comp.slashBurstTimer = 0.24;
+          const res = applyDamageToEnemy(nearest, comp.matchedAtk, comp.facing * 65);
+          comp.lastSkillName = comp.spec.skillNames[0];
+          this.spawnFloatingText(nearest.x + nearest.w / 2, nearest.y - 10, `${comp.matchedAtk}`, comp.spec.weaponColor);
+          this.spawnBurst(nearest.x + nearest.w / 2, nearest.y + 12, 8, comp.spec.weaponColor);
+          if (res.killed) this.onIsekaiEnemyKilled(nearest);
+        } else if (comp.skillCooldown <= 0 && dist < 290) {
+          comp.skillCooldown = 2.8;
+          comp.slashBurstTimer = 0.3;
+          comp.lastSkillName = comp.spec.skillNames[2];
+          this.projectiles.push({
+            id: `exp_comp_${this.simTime}_${Math.random()}`,
+            x: comp.x + 8 + comp.facing * 10,
+            y: comp.y + 12,
+            vx: comp.facing * 265,
+            vy: 0,
+            radius: 7,
+            damage: Math.round(comp.matchedAtk * 1.35),
+            fromPlayer: true,
+            color: comp.spec.weaponColor,
+            life: 1.1,
+            kind: 'slash_wave',
+          });
+        }
+        // Nearest attacking enemy can damage companion
+        if (dist < 38 && nearest.state === 'attack' && comp.hitFlash <= 0) {
+          const eDmg = Math.max(8, Math.round((nearest.attackDamage ?? 14) * 0.65));
+          comp.hp = Math.max(0, comp.hp - eDmg);
+          comp.hitFlash = 0.35;
+          if (comp.hp <= 0) {
+            comp.dead = true;
+            comp.respawnTimer = EXPEDITION_COMPANION_RESPAWN_SECONDS;
+            comp.callout = 'Fallen! Reviving in 3 minutes...';
+            comp.calloutTimer = 4.2;
+            this.showAnnouncement(`${comp.spec.name} was KO'd! Respawns in 3 minutes (180s).`);
+          }
+        }
+      } else {
+        const followX = this.player.x - this.player.facing * 44;
+        const fdx = followX - comp.x;
+        if (Math.abs(fdx) > 18) {
+          comp.facing = fdx >= 0 ? 1 : -1;
+          comp.vx = comp.facing * 108;
+          comp.walkCycle += dt * 9;
+        } else {
+          comp.vx *= 0.72;
+        }
+      }
+      comp.x = Math.max(40, Math.min(meta.maxX - 40, comp.x + comp.vx * dt));
+    }
+
+    for (let i = this.purpleFlameZones.length - 1; i >= 0; i--) {
+      const z = this.purpleFlameZones[i];
+      if (!frozen) z.life -= dt;
+      if (
+        !z.hasHit &&
+        rectsOverlap(z.x + 2, z.y + 8, z.w - 4, z.h - 8, this.player.x, this.player.y, this.player.w, this.player.h)
+      ) {
+        z.hasHit = true;
+        this.damagePlayer(z.damage, this.player.facing * -90);
+      }
+      if (z.life <= 0) this.purpleFlameZones.splice(i, 1);
     }
   }
 
@@ -7883,6 +8683,15 @@ export class BasteraGameEngine {
             this.spawnFloatingText(rb.x + rb.w / 2, rb.y - 6, `${pr.damage}`, '#fde047');
             this.spawnBurst(pr.x, pr.y, 12, rb.auraColor);
             if (rb.hp <= 0) this.completeRaiderDungeonVictory();
+            hit = true;
+          }
+        }
+        if ((!hit || isPiercing) && this.realm === 'enemy_colosseum' && this.enemyColosseumDuel && !this.enemyColosseumDuel.defeated && this.enemyColosseumDuel.duelStarted) {
+          const ed = this.enemyColosseumDuel;
+          const edKey = 'enemy_colosseum_boss';
+          if (!alreadyHit?.includes(edKey) && rectsOverlap(pr.x - pr.radius, pr.y - pr.radius, pr.radius * 2, pr.radius * 2, ed.x, ed.y, ed.w, ed.h)) {
+            alreadyHit?.push(edKey);
+            this.damageEnemyColosseumBoss(pr.damage, (Math.sign(pr.vx) || 1) * 60);
             hit = true;
           }
         }
@@ -8221,6 +9030,15 @@ export class BasteraGameEngine {
         drawElfKingdomBackdrop(ctx, renderCamX, this.simTime, this.elfKingdomStage, this.labelCtx);
       } else if (this.realm === 'raider_guild') {
         drawRaiderGuildInterior(ctx, renderCamX, this.simTime, this.raiderRank, this.labelCtx);
+      } else if (this.realm === 'enemy_colosseum') {
+        drawEnemyColosseumBackdrop(ctx, renderCamX, this.simTime, this.labelCtx);
+      } else if (
+        (this.realm === 'expedition_desert' ||
+          this.realm === 'expedition_jungle' ||
+          this.realm === 'expedition_citadel') &&
+        this.expedition
+      ) {
+        drawExpeditionBackdropAndProps(ctx, this.expedition, renderCamX, this.simTime, dayNight.isNight, this.labelCtx);
       } else if (this.realm === 'raider_dungeon') {
         const activeRd = this.activeRaiderDungeonId ? getRaiderDungeonById(this.activeRaiderDungeonId) : null;
         const stairsOpen = this.isekaiEnemies.length === 0 && (!this.raiderDemonicBoss || this.raiderDemonicBoss.hp <= 0);
@@ -8244,12 +9062,14 @@ export class BasteraGameEngine {
         this.realm === 'demon_realm' ||
         this.realm === 'demon_king_arena' ||
         this.realm === 'outskirts_caves' ||
-        this.realm === 'raider_dungeon'
+        this.realm === 'raider_dungeon' ||
+        this.realm === 'expedition_citadel'
           ? 'volcano'
           : this.realm === 'carriage_escort' ||
               this.realm === 'dungeon_exterior' ||
               this.realm === 'outskirts_forest' ||
-              this.realm === 'elf_kingdom'
+              this.realm === 'elf_kingdom' ||
+              this.realm === 'expedition_jungle'
             ? 'forest'
             : 'castle';
       drawIsekaiFloors(ctx, this.realm, renderCamX, this.simTime, activeRdDesign);
@@ -8280,11 +9100,23 @@ export class BasteraGameEngine {
       if (this.alliedNpcs.length > 0) {
         drawAlliedNpcs(ctx, this.alliedNpcs, renderCamX, this.simTime, this.labelCtx);
       }
+      if (
+        (this.realm === 'expedition_desert' ||
+          this.realm === 'expedition_jungle' ||
+          this.realm === 'expedition_citadel') &&
+        this.expedition
+      ) {
+        drawExpeditionCompanion(ctx, this.expedition, renderCamX, this.simTime, this.labelCtx);
+      }
       if (this.carriageEscort) {
         drawRoyalCarriage(ctx, this.carriageEscort, renderCamX, this.simTime);
       }
       for (const en of this.isekaiEnemies) {
         drawEnemy(ctx, en, renderCamX, this.simTime, frozen);
+      }
+      if (this.realm === 'enemy_colosseum' && this.enemyColosseumDuel && !this.enemyColosseumDuel.defeated) {
+        drawEnemyColosseumBoss(ctx, this.enemyColosseumDuel, renderCamX, this.simTime, this.labelCtx);
+        drawPurpleFlameZones(ctx, this.purpleFlameZones, renderCamX, this.simTime);
       }
       if (this.realm === 'raider_dungeon' && this.raiderDemonicBoss && this.raiderDemonicBoss.hp > 0) {
         drawRaiderDemonicBoss(ctx, this.raiderDemonicBoss, renderCamX, this.simTime, frozen, this.labelCtx);
@@ -8746,6 +9578,13 @@ export class BasteraGameEngine {
         ? this.isekaiEnemies.filter((e) => e.state !== 'ko' && e.hp > 0).length
         : 0;
     const raiderSig = `${this.raiderRank}:${this.raiderPoints}:${this.clearedRaiderDungeons.length}:${this.activeRaiderDungeonId ?? 0}:${this.activeRaiderFloor}:${raiderEnemiesLeft}:${this.raiderDemonicBoss ? Math.round(this.raiderDemonicBoss.hp) : 0}:${this.raiderDemonicBoss?.berserk ? 1 : 0}:${this.raiderDemonicBoss?.activeSkillBanner ?? ''}`;
+    const expSig = this.expedition
+      ? `${this.expedition.biome}:${this.expedition.princessesRescued}:${Math.round(this.expedition.companion.hp)}:${this.expedition.companion.dead ? Math.ceil(this.expedition.companion.respawnTimer) : 0}:${this.expedition.campfireDeployed ? 1 : 0}:${this.expedition.puzzle.activatedIndices.length}:${this.expedition.mysteries.filter((m) => m.discovered).length}:${this.expedition.biomeBossDefeated ? 1 : 0}:${this.expedition.princessRescuedInBiome ? 1 : 0}:${this.expedition.romanceStage}`
+      : 'none';
+    const expInvSig = this.expeditionInviteRecruiter ? this.expeditionInviteRecruiter.id : 'none';
+    const enemyColSig = this.enemyColosseumDuel
+      ? `${Math.round(this.enemyColosseumDuel.hp)}:${this.enemyColosseumDuel.duelStarted ? 1 : 0}:${this.enemyColosseumDuel.defeated ? 1 : 0}:${this.enemyColosseumDuel.activeSkillBanner ?? ''}:${this.enemyInsultBanner ?? ''}`
+      : 'none';
     const rideSig = this.caravanRide ? `${this.caravanRide.target}:${this.caravanRide.timer.toFixed(2)}` : 'none';
     const arenaSig = this.arenaDuel
       ? `${this.arenaDuel.challengerId}:${Math.round(this.arenaDuel.hp)}:${this.arenaDuel.roundNumber}:${this.arenaDuel.playerRoundWins}:${this.arenaDuel.opponentRoundWins}:${this.arenaDuel.roundPhase}:${Math.ceil(this.arenaDuel.roundPhaseTimer)}:${this.arenaDuel.fightBannerTimer > 0 ? 1 : 0}:${this.arenaDuel.activeSkillBanner ?? ''}:${this.arenaDuel.aiActionTag ?? ''}:${this.arenaDuel.domainActive ? Math.ceil(this.arenaDuel.domainTimer) : 0}`
@@ -8801,6 +9640,9 @@ export class BasteraGameEngine {
       elfCutSig,
       `${this.elfAmbushWave}:${elfAmbushEnemiesLeft}:${elfFeastBoss ? Math.round(elfFeastBoss.hp) : 0}:${kaelenAlly ? Math.round(kaelenAlly.hp) : 0}:${kaelenAlly?.callout ?? ''}`,
       raiderSig,
+      expSig,
+      expInvSig,
+      enemyColSig,
       this.gyroDefeated ? '1' : '0',
       this.isekaiPortalOpen ? '1' : '0',
       idleLeft,
@@ -8943,10 +9785,14 @@ export class BasteraGameEngine {
           : this.elfKingdomStage === 'ambush_active'
             ? 'Aethelgard · Eldritch Siege!'
             : 'Elf Kingdom of Aethelgard',
-      raider_guild: `Dungeon Raider Guild (${this.raiderRank})`,
+      raider_guild: `PG3D Gun Armory Guild`,
       raider_dungeon: activeRdHud
         ? `${activeRdHud.code} ${activeRdHud.name} · F${this.activeRaiderFloor}/${activeRdHud.floors}`
         : 'Raider Guild Dungeon',
+      expedition_desert: 'Expedition 1/3 · Sun-Scorched Sandworms',
+      expedition_jungle: 'Expedition 2/3 · Emerald Canopy Ruins',
+      expedition_citadel: 'Expedition 3/3 · Shattered Eclipse Citadel',
+      enemy_colosseum: 'Valdris Enemy Country Colosseum',
     };
 
     const snapshot: HudSnapshot = {
@@ -9090,6 +9936,63 @@ export class BasteraGameEngine {
                 : null,
           }
         : null,
+      expedition: this.expedition
+        ? {
+            active: true,
+            biomeIndex: this.expedition.biomeIndex,
+            biomeName: EXPEDITION_BIOMES[this.expedition.biome].name,
+            princessesRescued: this.expedition.princessesRescued,
+            companionName: this.expedition.companion.spec.name,
+            companionTitle: this.expedition.companion.spec.title,
+            companionGender: this.expedition.companion.spec.gender,
+            companionHp: Math.round(this.expedition.companion.hp),
+            companionMaxHp: this.expedition.companion.maxHp,
+            companionDead: this.expedition.companion.dead,
+            companionRespawnSeconds: Math.ceil(this.expedition.companion.respawnTimer),
+            companionLastSkill: this.expedition.companion.lastSkillName,
+            campfireDeployed: this.expedition.campfireDeployed,
+            canSleepAtCamp:
+              this.expedition.campfireDeployed &&
+              Math.abs(this.player.x - this.expedition.campfireX) <= 130,
+            puzzleTitle: this.expedition.puzzle.title,
+            puzzleSolved: this.expedition.puzzle.solved,
+            puzzleProgress: `${this.expedition.puzzle.activatedIndices.length}/${this.expedition.puzzle.requiredCount}`,
+            mysteriesFound: this.expedition.mysteries.filter((m) => m.discovered).length,
+            totalMysteries: this.expedition.mysteries.length,
+            bossSpawned: this.expedition.biomeBossSpawned,
+            bossDefeated: this.expedition.biomeBossDefeated,
+            princessRescuedInBiome: this.expedition.princessRescuedInBiome,
+            romanceStage: this.expedition.romanceStage,
+            affinity: this.expedition.companion.affinity,
+          }
+        : null,
+      expeditionInvite: this.expeditionInviteRecruiter
+        ? {
+            recruiterId: this.expeditionInviteRecruiter.id,
+            name: this.expeditionInviteRecruiter.name,
+            title: this.expeditionInviteRecruiter.title,
+            gender: this.expeditionInviteRecruiter.gender,
+            specialty: this.expeditionInviteRecruiter.specialty,
+            introLines: this.expeditionInviteRecruiter.introLines,
+            romanceHint:
+              this.expeditionInviteRecruiter.gender === 'female'
+                ? 'Nighttime Fire Camp conversations unlock special romance & affinity.'
+                : 'Stalwart shield-comrade loyalty across all 3 Expedition biomes.',
+          }
+        : null,
+      enemyColosseumHud:
+        this.realm === 'enemy_colosseum' && this.enemyColosseumDuel
+          ? {
+              bossName: this.enemyColosseumDuel.bossName,
+              bossTitle: this.enemyColosseumDuel.bossTitle,
+              hp: Math.round(this.enemyColosseumDuel.hp),
+              maxHp: this.enemyColosseumDuel.maxHp,
+              duelStarted: this.enemyColosseumDuel.duelStarted,
+              defeated: this.enemyColosseumDuel.defeated,
+              activeSkillBanner: this.enemyColosseumDuel.activeSkillBanner,
+              arrivalInsult: this.enemyInsultBanner ?? ENEMY_COLOSSEUM_INSULTS[0],
+            }
+          : null,
       gyroDefeated: this.gyroDefeated,
       isekaiPortalOpen: this.isekaiPortalOpen,
       isekaiMission: missionHud,

@@ -16,6 +16,8 @@ export type WeaponId =
 
 export type WeaponMode = 'sword' | 'gun';
 
+export type GunShopScope = 'raider_guild' | 'enemy_country';
+
 export type GunId =
   | 'pixel_peacemaker'
   | 'neon_spark_blaster'
@@ -26,7 +28,19 @@ export type GunId =
   | 'gravity_singularity'
   | 'dragon_plasma_gatling'
   | 'starlight_railgun'
-  | 'quantum_ultimatum';
+  | 'quantum_ultimatum'
+  | 'pg3d_singularity_cube'
+  | 'pg3d_cyber_plasma_rifle'
+  | 'pg3d_prototype_gold_scope'
+  | 'pg3d_tricore_prism'
+  | 'pg3d_dragon_breath_bazooka'
+  | 'pg3d_crocodile_acid'
+  | 'pg3d_bioreactor_cannon'
+  | 'pg3d_circular_saw_ripper'
+  | 'pg3d_cosmic_nebula'
+  | 'pg3d_magma_gauntlet'
+  | 'pg3d_baby_dragon_pet'
+  | 'pg3d_necromancer_spellbook';
 
 export interface GunDef {
   id: GunId;
@@ -47,6 +61,7 @@ export interface GunDef {
   rayName: string;
   appliesFrost?: boolean;
   piercingShot?: boolean;
+  shopScope?: GunShopScope;
 }
 
 export type WeaponSpecialEffect =
@@ -96,7 +111,16 @@ export type EnemyArchetype =
   | 'raider_frost_wraith'
   | 'raider_spore_stalker'
   | 'raider_void_acolyte'
-  | 'raider_hell_executioner';
+  | 'raider_hell_executioner'
+  | 'sandworm_larva'
+  | 'giant_sandworm'
+  | 'dune_stalker'
+  | 'jungle_vine_stalker'
+  | 'jungle_ruin_golem'
+  | 'jungle_shaman'
+  | 'eclipse_warden'
+  | 'eclipse_astral_knight'
+  | 'enemy_swordsman_boss';
 
 export type WeaponRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary' | 'Mythic';
 
@@ -232,7 +256,11 @@ export type RealmMode =
   | 'outskirts_caves'
   | 'elf_kingdom'
   | 'raider_guild'
-  | 'raider_dungeon';
+  | 'raider_dungeon'
+  | 'expedition_desert'
+  | 'expedition_jungle'
+  | 'expedition_citadel'
+  | 'enemy_colosseum';
 
 export type SideQuestId =
   | 'sq_01_crimson_tithe'
@@ -323,6 +351,7 @@ export type GuildMissionId =
   | 'e_hobgoblin_caves'
   | 'd_deep_goblin_keep'
   | 'c_demon_vanguard'
+  | 'c_enemy_colosseum_duel'
   | 'b_princess_carriage'
   | 'b_demon_invasion'
   | 'a_three_demon_kings'
@@ -496,7 +525,16 @@ export interface InteractableProp {
     | 'raider_guild_door'
     | 'raider_guild_desk'
     | 'raider_floor_stairs'
-    | 'raider_dungeon_exit';
+    | 'raider_dungeon_exit'
+    | 'expedition_recruiter'
+    | 'expedition_puzzle_switch'
+    | 'expedition_mystery_relic'
+    | 'expedition_campfire'
+    | 'expedition_next_biome_gate'
+    | 'expedition_princess_cage'
+    | 'enemy_country_gun_shop'
+    | 'enemy_colosseum_gate'
+    | 'enemy_country_return';
   label: string;
   dialogue: string[];
   speaker: string;
@@ -506,6 +544,9 @@ export interface InteractableProp {
   rewardWeaponId?: WeaponId;
   checkpointIndex?: number;
   sideQuestId?: SideQuestId;
+  recruiterId?: string;
+  puzzleIndex?: number;
+  mysteryId?: string;
 }
 
 export interface HiddenPassage {
@@ -911,7 +952,9 @@ export interface IsekaiNpc {
     | 'alchemist'
     | 'blacksmith'
     | 'onsen_attendant'
-    | 'caravan_master';
+    | 'caravan_master'
+    | 'expedition_recruiter'
+    | 'hostile_citizen';
   x: number;
   y: number;
   minX: number;
@@ -928,6 +971,9 @@ export interface IsekaiNpc {
   hammerPhase?: number;
   homeMinX?: number;
   homeMaxX?: number;
+  gender?: 'male' | 'female';
+  recruiterDefId?: string;
+  hostileInsult?: string;
   dialogue: string[];
   crownedDialogue?: string[];
 }
@@ -1516,6 +1562,177 @@ export interface DungeonChoicePending {
   rewardGold: number;
 }
 
+export type ExpeditionBiomeId = 'expedition_desert' | 'expedition_jungle' | 'expedition_citadel';
+
+export type ExpeditionGender = 'female' | 'male';
+
+export interface ExpeditionRecruiterSpec {
+  id: string;
+  name: string;
+  title: string;
+  gender: ExpeditionGender;
+  specialty: string;
+  armorColor: string;
+  cloakColor: string;
+  hairColor: string;
+  weaponColor: string;
+  introLines: string[];
+  skillNames: [string, string, string];
+  romanceLines: string[];
+  camaraderieLines: string[];
+}
+
+export interface ExpeditionCompanionState {
+  spec: ExpeditionRecruiterSpec;
+  x: number;
+  y: number;
+  vx: number;
+  hp: number;
+  maxHp: number;
+  matchedAtk: number;
+  facing: 1 | -1;
+  walkCycle: number;
+  hitFlash: number;
+  attackCooldown: number;
+  skillCooldown: number;
+  healCooldown: number;
+  slashBurstTimer: number;
+  dead: boolean;
+  respawnTimer: number; // 180 seconds = 3 minutes
+  callout: string | null;
+  calloutTimer: number;
+  lastSkillName: string | null;
+  affinity: number;
+}
+
+export interface ExpeditionTrap {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: 'quicksand' | 'sand_spikes' | 'poison_dart' | 'vine_snare' | 'void_mine';
+  damage: number;
+  cooldownTimer: number;
+  activePhase: number;
+}
+
+export interface ExpeditionPuzzleState {
+  biome: ExpeditionBiomeId;
+  title: string;
+  hint: string;
+  requiredCount: number;
+  activatedIndices: number[];
+  solved: boolean;
+}
+
+export interface ExpeditionMysteryLog {
+  id: string;
+  x: number;
+  title: string;
+  lore: string;
+  rewardMagicStones: number;
+  rewardGold: number;
+  discovered: boolean;
+}
+
+export interface ExpeditionState {
+  active: boolean;
+  biomeIndex: 0 | 1 | 2;
+  biome: ExpeditionBiomeId;
+  companion: ExpeditionCompanionState;
+  princessesRescued: number;
+  biomeBossSpawned: boolean;
+  biomeBossDefeated: boolean;
+  princessRescuedInBiome: boolean;
+  puzzle: ExpeditionPuzzleState;
+  traps: ExpeditionTrap[];
+  mysteries: ExpeditionMysteryLog[];
+  ambushesTriggered: number[];
+  campfireDeployed: boolean;
+  campfireX: number;
+  campRestCount: number;
+  romanceStage: number;
+  completed: boolean;
+}
+
+export interface ExpeditionHud {
+  active: boolean;
+  biomeIndex: 0 | 1 | 2;
+  biomeName: string;
+  princessesRescued: number;
+  companionName: string;
+  companionTitle: string;
+  companionGender: ExpeditionGender;
+  companionHp: number;
+  companionMaxHp: number;
+  companionDead: boolean;
+  companionRespawnSeconds: number;
+  companionLastSkill: string | null;
+  campfireDeployed: boolean;
+  canSleepAtCamp: boolean;
+  puzzleTitle: string;
+  puzzleSolved: boolean;
+  puzzleProgress: string;
+  mysteriesFound: number;
+  totalMysteries: number;
+  bossSpawned: boolean;
+  bossDefeated: boolean;
+  princessRescuedInBiome: boolean;
+  romanceStage: number;
+  affinity: number;
+}
+
+export interface ExpeditionInviteHud {
+  recruiterId: string;
+  name: string;
+  title: string;
+  gender: ExpeditionGender;
+  specialty: string;
+  introLines: string[];
+  romanceHint: string;
+}
+
+export interface EnemyColosseumDuelState {
+  active: boolean;
+  duelStarted: boolean;
+  bossName: string;
+  bossTitle: string;
+  hp: number;
+  maxHp: number;
+  attackDamage: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  facing: 1 | -1;
+  state: 'idle' | 'approach' | 'windup' | 'attack' | 'recover' | 'parry';
+  stateTimer: number;
+  attackCooldown: number;
+  skillCooldown: number;
+  parryTimer: number;
+  dashTimer: number;
+  hitFlash: number;
+  walkCycle: number;
+  activeSkillBanner: string | null;
+  activeSkillTimer: number;
+  lastSkillThresholdPct: number;
+  defeated: boolean;
+}
+
+export interface EnemyColosseumHud {
+  bossName: string;
+  bossTitle: string;
+  hp: number;
+  maxHp: number;
+  duelStarted: boolean;
+  defeated: boolean;
+  activeSkillBanner: string | null;
+  arrivalInsult: string;
+}
+
 export interface HudSnapshot {
   status: GameStatus;
   hp: number;
@@ -1593,6 +1810,9 @@ export interface HudSnapshot {
   raiderPoints: number;
   clearedRaiderDungeons: number[];
   activeRaiderDungeon: RaiderDungeonHud | null;
+  expedition: ExpeditionHud | null;
+  expeditionInvite: ExpeditionInviteHud | null;
+  enemyColosseumHud: EnemyColosseumHud | null;
   gyroDefeated: boolean;
   isekaiPortalOpen: boolean;
   isekaiMission: IsekaiMissionHud | null;

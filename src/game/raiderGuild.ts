@@ -529,7 +529,7 @@ export function buildRaiderGuildInteractables(): InteractableProp[] {
       h: 54,
       kind: 'town_exit_door',
       label: 'Exit to Solaris Town [F]',
-      speaker: 'Raider Bastion Gate',
+      speaker: 'PG3D Gun Guild Gate',
       dialogue: ['Stepping back out onto Solaris Town Avenue...'],
       activated: false,
     },
@@ -540,19 +540,19 @@ export function buildRaiderGuildInteractables(): InteractableProp[] {
       w: 140,
       h: 46,
       kind: 'raider_guild_desk',
-      label: 'Dungeon Raider Dispatch · 108 Unique Dungeons & Ranks [F]',
-      speaker: 'Raider Guildmaster Vexor',
-      dialogue: ['Pick any unlocked Dungeon D-001 to D-108, climb its stairs, and crush the Demon Overlord!'],
+      label: 'PG3D Futuristic Gun Armory · Buy & Equip Guns [F]',
+      speaker: 'Armorer Vexor',
+      dialogue: ['Browse our 10 vibrant PG3D futuristic firearms! Pay in Magic Stones earned from Expeditions & the Enemy Country Colosseum.'],
       activated: false,
     },
   ];
 }
 
-export function createRaiderGuildNpcs(rank: RaiderRankId): IsekaiNpc[] {
+export function createRaiderGuildNpcs(_rank: RaiderRankId): IsekaiNpc[] {
   return [
     {
       id: 'raider_npc_vexor',
-      name: 'Guildmaster Vexor',
+      name: 'Gunsmith Vexor',
       role: 'blacksmith',
       x: 495,
       y: FLOOR_Y - 26,
@@ -565,13 +565,13 @@ export function createRaiderGuildNpcs(rank: RaiderRankId): IsekaiNpc[] {
       hairColor: '#e2e8f0',
       shirtColor: '#fbbf24',
       dialogue: [
-        `Welcome to the Dungeon Raider Bastion, ${rank}-Rank Raider!`,
-        'We chart 108 cursed dungeons across 9 distinct abyssal architectures—each guarded by multi-floor stairs and a crazed Demonic Overlord at the summit!',
+        'Welcome to the PG3D Futuristic Gun Guild! We specialize strictly in pixel-forged plasma rifles, railguns, and prism cannons.',
+        'Looking for an expedition? Random expedition guides wait right outside the Guild in Solaris Town—rescue all 3 princesses to hit S-Rank!',
       ],
     },
     {
       id: 'raider_npc_nyx',
-      name: 'Scout Nyx',
+      name: 'Ballistics Scout Nyx',
       role: 'adventurer',
       x: 245,
       y: FLOOR_Y - 26,
@@ -584,8 +584,8 @@ export function createRaiderGuildNpcs(rank: RaiderRankId): IsekaiNpc[] {
       hairColor: '#f472b6',
       shirtColor: '#e0e7ff',
       dialogue: [
-        'Pro tip from an Orichalcum survivor: clear every monster on a floor to break the arcane lock on the East Staircase!',
-        'Climb the stairs up through every floor—and brace yourself for the huge Demon Boss waiting in the final sanctum.',
+        'Bring Magic Stones from Sandworm Wastes, Jungle Ruins, or Enemy Country duels to unlock all 10 futuristic PG3D guns!',
+        'Word on the street: the hostile Enemy Country Colosseum stocks 12 crazy Special PG3D guns you can ONLY buy on their turf.',
       ],
     },
     {
@@ -603,8 +603,8 @@ export function createRaiderGuildNpcs(rank: RaiderRankId): IsekaiNpc[] {
       hairColor: '#94a3b8',
       shirtColor: '#fca5a5',
       dialogue: [
-        `Your Raider Rank (${rank}) grants passive ATK & Gold bonuses plus unlocks deeper dungeons!`,
-        'Reach Monarch Rank to storm D-103 through D-108 Pandemonium Sanctums.',
+        `Your Raider Rank (${_rank}) grants passive ATK & Gold bonuses!`,
+        'Stock up on Magic Stones from Expeditions & Enemy Country Colosseum duels to unlock every PG3D gun.',
       ],
     },
   ];
@@ -736,6 +736,15 @@ const ARCH_LABELS: Record<EnemyArchetype, string> = {
   raider_spore_stalker: 'Chitin Spore Stalker',
   raider_void_acolyte: 'Void Rift Acolyte',
   raider_hell_executioner: 'Hellfire Executioner',
+  sandworm_larva: 'Sandworm Larva',
+  giant_sandworm: 'Giant Dune Sandworm',
+  dune_stalker: 'Sun-Wraith Stalker',
+  jungle_vine_stalker: 'Canopy Vine Stalker',
+  jungle_ruin_golem: 'Overgrown Temple Golem',
+  jungle_shaman: 'Jungle Hex Shaman',
+  eclipse_warden: 'Eclipse Sentinel',
+  eclipse_astral_knight: 'Astral Void Knight',
+  enemy_swordsman_boss: 'Valdris Ironblade Sovereign',
 };
 
 export function createRaiderFloorEnemies(

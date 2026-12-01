@@ -122,6 +122,20 @@ export const GUILD_MISSIONS: GuildMissionDef[] = [
     accentColor: '#f43f5e',
   },
   {
+    id: 'c_enemy_colosseum_duel',
+    title: 'Enemy Country Colosseum Duel',
+    rankReq: 'C',
+    promoteToRank: 'C',
+    floorReq: 1,
+    realm: 'enemy_colosseum',
+    regionLabel: 'Valdris Iron Colosseum · Hostile Foreign Nation',
+    summary:
+      'Enter the hostile Enemy Country where citizens jeer your arrival, browse 12 Exclusive PG3D Special Guns, and defeat General Varkas in a Sword Duel!',
+    rewardGold: 420,
+    killsRequired: 1,
+    accentColor: '#ef4444',
+  },
+  {
     id: 'b_princess_carriage',
     title: 'Royal Princess Carriage Escort',
     rankReq: 'B',
@@ -292,6 +306,10 @@ export const ISEKAI_ROOM_BOUNDS: Record<RealmMode, { minX: number; maxX: number 
   elf_kingdom: { minX: 20, maxX: 2860 },
   raider_guild: { minX: 20, maxX: 980 },
   raider_dungeon: { minX: 20, maxX: 1680 },
+  expedition_desert: { minX: 20, maxX: 4200 },
+  expedition_jungle: { minX: 20, maxX: 4400 },
+  expedition_citadel: { minX: 20, maxX: 4600 },
+  enemy_colosseum: { minX: 20, maxX: 2200 },
 };
 
 export const SIDE_QUESTS: SideQuestDef[] = [
@@ -2284,7 +2302,8 @@ export type CaravanTarget =
   | 'demon_king_arena'
   | 'seventeen_demon_kings'
   | 'elf_kingdom'
-  | 'raider_guild';
+  | 'raider_guild'
+  | 'enemy_colosseum';
 
 export interface CaravanParseResult {
   ok: boolean;
@@ -2335,15 +2354,39 @@ export function parseCaravanDestination(
   }
 
   if (
+    q.includes('enemy') ||
+    q.includes('colosseum') ||
+    q.includes('valdris') ||
+    q.includes('varkas') ||
+    q.includes('swordsman') ||
+    q.includes('duel') ||
+    q.includes('special')
+  ) {
+    if (rankIndex(guildRank) < rankIndex('C')) {
+      return {
+        ok: false,
+        message: `Border Closed to ${guildRank}-Rank! Earn C-Rank at the Guild before challenging the Enemy Country Colosseum.`,
+      };
+    }
+    return {
+      ok: true,
+      target: 'enemy_colosseum',
+      label: 'Enemy Country Colosseum (Valdris)',
+      message: 'Crossing the Iron Frontier into the hostile Enemy Country Colosseum—expect jeers & 12 Exclusive Special Guns!',
+    };
+  }
+
+  if (
     q.includes('raider') ||
-    q.includes('bastion') ||
-    q.includes('108')
+    q.includes('gun') ||
+    q.includes('pg3d') ||
+    q.includes('bastion')
   ) {
     return {
       ok: true,
       target: 'raider_guild',
-      label: 'Dungeon Raider Guild Bastion',
-      message: 'Riding directly to the Obsidian Dungeon Raider Guild Bastion!',
+      label: 'PG3D Gun Armory Guild',
+      message: 'Riding directly to the PG3D Futuristic Gun Guild!',
     };
   }
 
@@ -3416,6 +3459,13 @@ export function buildIsekaiRoomPlatforms(realm: RealmMode): Platform[] {
       { id: 'elf_balcony_r', x: 1940, y: FLOOR_Y - 58, w: 165, h: 10, kind: 'bridge' },
       { id: 'elf_dais_step', x: 2380, y: FLOOR_Y - 26, w: 380, h: 26, kind: 'brick' },
     );
+  } else if (realm === 'enemy_colosseum') {
+    plats.push(
+      { id: 'ec_bazaar_canopy', x: 390, y: FLOOR_Y - 54, w: 190, h: 10, kind: 'bridge' },
+      { id: 'ec_arena_l', x: 1360, y: FLOOR_Y - 50, w: 120, h: 12, kind: 'brick' },
+      { id: 'ec_arena_mid', x: 1660, y: FLOOR_Y - 68, w: 150, h: 12, kind: 'bridge' },
+      { id: 'ec_arena_r', x: 1950, y: FLOOR_Y - 50, w: 120, h: 12, kind: 'brick' },
+    );
   }
   return plats;
 }
@@ -3531,9 +3581,9 @@ export function buildIsekaiRoomInteractables(realm: RealmMode): InteractableProp
         w: 44,
         h: 58,
         kind: 'raider_guild_door',
-        label: 'Enter Dungeon Raider Guild Bastion (108 Dungeons & Ranks) [F]',
-        speaker: 'Raider Guild Bastion',
-        dialogue: ['Stepping inside the Obsidian Dungeon Raider Guild Bastion...'],
+        label: 'Enter PG3D Gun Armory Guild [F]',
+        speaker: 'PG3D Gun Guild',
+        dialogue: ['Stepping inside the Neon PG3D Futuristic Gun Guild...'],
         activated: false,
       },
       {
@@ -3970,6 +4020,60 @@ export function buildIsekaiRoomInteractables(realm: RealmMode): InteractableProp
         label: 'Choose Jujutsu Kaisen Opponent (Matched Stats · OP AI)',
         speaker: 'Colosseum Matchmaker Herald',
         dialogue: ['Select a Jujutsu Kaisen sorcerer or curse user to duel at equal stats!'],
+        activated: false,
+      },
+    ];
+  }
+  if (realm === 'enemy_colosseum') {
+    return [
+      {
+        id: 'prop_enemy_country_return',
+        x: 34,
+        y: FLOOR_Y - 54,
+        w: 76,
+        h: 54,
+        kind: 'enemy_country_return',
+        label: 'Caravan Border Gate · Return to Solaris Town [F]',
+        speaker: 'Escort Caravan',
+        dialogue: ['Riding back across the border to Solaris Town...'],
+        activated: false,
+      },
+      {
+        id: 'prop_enemy_country_gun_shop',
+        x: 455,
+        y: FLOOR_Y - 52,
+        w: 112,
+        h: 52,
+        kind: 'enemy_country_gun_shop',
+        label: 'Valdris PG3D SPECIAL Showcase Arms (Enemy Country Exclusive) [F]',
+        speaker: 'Valdris Arms Dealer Morvak',
+        dialogue: [
+          'Hmph! Spend your Solaris gold elsewhere—only Magic Stones buy our 12 Special PG3D weapons, and nowhere else on earth stocks them!',
+        ],
+        activated: false,
+      },
+      {
+        id: 'prop_enemy_contraband_crate',
+        x: 750,
+        y: FLOOR_Y - 30,
+        w: 32,
+        h: 30,
+        kind: 'chest',
+        label: 'Smuggled Magic Stone Supply Crate [F]',
+        speaker: 'Contraband Cache',
+        dialogue: ['You crack open a hidden smuggling crate inside the bazaar!'],
+        activated: false,
+      },
+      {
+        id: 'prop_enemy_colosseum_gate',
+        x: 1140,
+        y: FLOOR_Y - 62,
+        w: 58,
+        h: 62,
+        kind: 'enemy_colosseum_gate',
+        label: 'Step into Iron Colosseum Pit · Duel General Varkas [F]',
+        speaker: 'Colosseum Announcer',
+        dialogue: ['Enter the pit and prove Solaris isn’t full of cowards!'],
         activated: false,
       },
     ];

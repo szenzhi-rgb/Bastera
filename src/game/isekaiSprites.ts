@@ -1,11 +1,12 @@
-import { WEAPON_SHOP_ORDER, WEAPONS } from './data';
+import { ENEMY_COUNTRY_GUN_ORDER, GUN_ORDER, WEAPON_SHOP_ORDER, WEAPONS } from './data';
 import {
   DUNGEON_SECTOR_WIDTH,
   GUILD_FLOOR2_Y,
   TOWN_RANDOM_HOUSES,
   canAccessGuildFloor2,
 } from './isekai';
-import { getBakedWeaponWorldSprite } from './pixelArtAtlas';
+import { EXPEDITION_BIOMES } from './expedition';
+import { getBakedGunWorldSprite, getBakedWeaponWorldSprite } from './pixelArtAtlas';
 import { DUNGEON_DESIGNS, getRaiderRankDef } from './raiderGuild';
 import { DEFAULT_WARRIOR_CUSTOMIZATION } from './rules';
 import { PIXEL_H, PIXEL_W } from './pixelSprites';
@@ -18,6 +19,8 @@ import type {
   DemonKingEntity,
   DungeonDesignId,
   ElfKingdomStage,
+  EnemyColosseumDuelState,
+  ExpeditionState,
   GuildRank,
   IsekaiNpc,
   PurpleFlameZone,
@@ -727,45 +730,61 @@ export function drawIsekaiTownBackdrop(
     }
   }
 
-  // Hero Building 4A: OBSIDIAN DUNGEON RAIDER GUILD BASTION (x=1336..1456, door x=1365)
+  // Hero Building 4A: PG3D FUTURISTIC GUN GUILD SHOP (x=1336..1456, door x=1365)
   const rgx = Math.round(1336 - bxOff);
   if (rgx > -140 && rgx < PIXEL_W + 30) {
     sRect(ctx, rgx - 1, 93, 122, 133, '#09060b');
     pRect(ctx, rgx, 94, 120, 132, '#1e1b2e');
     pRect(ctx, rgx + 6, 100, 108, 124, '#271e38');
-    // Stepped Battlement Tower & Demon-Slayer Crossed Greatswords Crest
+    // Stepped Battlement Tower & Neon PG3D Roof
     pRect(ctx, rgx - 6, 74, 132, 22, '#450a0a');
     pRect(ctx, rgx + 12, 56, 96, 20, '#7f1d1d');
     pRect(ctx, rgx + 28, 40, 64, 18, '#991b1b');
-    sRect(ctx, rgx - 4, 92, 128, 3, '#fbbf24');
-    // Glowing Demon-Skull Crest at apex
-    pRect(ctx, rgx + 50, 26, 20, 16, '#09060b');
-    pRect(ctx, rgx + 52, 28, 16, 12, '#e2e8f0');
-    pRect(ctx, rgx + 54, 32, 4, 3, '#ef4444');
-    pRect(ctx, rgx + 62, 32, 4, 3, '#ef4444');
-    // Twin Crimson Brazier Torches flanking doorway
+    sRect(ctx, rgx - 4, 92, 128, 3, '#38bdf8');
+    // Pixel Gun Display Pedestals & Exterior Illuminated Cases flanking doorway!
+    const extGuns = ['pixel_peacemaker', 'solar_flare_carbine', 'dragon_plasma_gatling', 'quantum_ultimatum'] as const;
+    // Two glowing window display cases left/right of entrance
+    pRect(ctx, rgx + 8, 138, 30, 32, '#09060b');
+    pRect(ctx, rgx + 10, 140, 26, 28, '#0c4a6e');
+    pRect(ctx, rgx + 82, 138, 30, 32, '#09060b');
+    pRect(ctx, rgx + 84, 140, 26, 28, '#4c1d95');
+    // Two freestanding exterior showcase stands right outside the building!
+    pRect(ctx, rgx - 22, 182, 24, 42, '#09060b');
+    pRect(ctx, rgx - 20, 184, 20, 24, '#131c31');
+    pRect(ctx, rgx + 118, 182, 24, 42, '#09060b');
+    pRect(ctx, rgx + 120, 184, 20, 24, '#29152c');
+    const gBob = Math.round(Math.sin(time * 4) * 1.5);
+    ctx.drawImage(getBakedGunWorldSprite(extGuns[0]), rgx + 11, 141 + gBob, 24, 26);
+    ctx.drawImage(getBakedGunWorldSprite(extGuns[1]), rgx + 85, 141 - gBob, 24, 26);
+    ctx.drawImage(getBakedGunWorldSprite(extGuns[2]), rgx - 21, 184 - gBob, 22, 24);
+    ctx.drawImage(getBakedGunWorldSprite(extGuns[3]), rgx + 119, 184 + gBob, 22, 24);
+    // Glowing Neon PG3D Crest at apex
+    pRect(ctx, rgx + 48, 24, 24, 16, '#09060b');
+    pRect(ctx, rgx + 50, 26, 20, 12, '#0ea5e9');
+    ctx.drawImage(getBakedGunWorldSprite('starlight_railgun'), rgx + 50, 24, 20, 16);
+    // Twin Neon Cyan/Crimson Torches
     const rfl = Math.round(Math.sin(time * 13) * 2);
     for (const bx of [rgx + 14, rgx + 96]) {
       pRect(ctx, bx, 174, 10, 50, '#334155');
-      pRect(ctx, bx + 1, 162 + rfl, 8, 12, '#ef4444');
+      pRect(ctx, bx + 1, 162 + rfl, 8, 12, '#38bdf8');
       pRect(ctx, bx + 3, 165 + rfl, 4, 7, '#fde047');
     }
     // Signboard
     pRect(ctx, rgx + 14, 114, 92, 22, '#09060b');
     if (labelCtx) {
-      drawCrispOverlayLabel(labelCtx, rgx + 60, 125, 'RAIDER GUILD [F]', {
-        color: '#fda4af',
-        bg: 'rgba(69, 10, 10, 0.95)',
-        border: '#ef4444',
+      drawCrispOverlayLabel(labelCtx, rgx + 60, 125, 'PG3D GUN GUILD [F]', {
+        color: '#38bdf8',
+        bg: 'rgba(15, 23, 42, 0.95)',
+        border: '#fbbf24',
         fontSize: 19,
         padX: 10,
         padY: 4,
       });
     } else {
-      ctx.fillStyle = '#fda4af';
+      ctx.fillStyle = '#38bdf8';
       ctx.font = 'bold 6px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('RAIDER GUILD', rgx + 60, 128);
+      ctx.fillText('PG3D GUNS', rgx + 60, 128);
     }
   }
 
@@ -1641,6 +1660,48 @@ export function drawIsekaiFloors(
       pRect(ctx, cx, 233, 24, 9, '#27272a');
       pRect(ctx, cx + 10, 245, 22, 9, '#1f121e');
     }
+  } else if (realm === 'expedition_desert') {
+    // Golden desert sand & sun-baked sandstone ruin flagstones
+    pRect(ctx, 0, 224, PIXEL_W, 46, '#b45309');
+    pRect(ctx, 0, 224, PIXEL_W, 5, '#fbbf24');
+    pRect(ctx, 0, 229, PIXEL_W, 3, '#d97706');
+    for (let dx = -((bxOff % 38 + 38) % 38); dx < PIXEL_W; dx += 38) {
+      pRect(ctx, dx, 234, 28, 7, '#f59e0b');
+      pRect(ctx, dx + 12, 246, 26, 7, '#92400e');
+    }
+  } else if (realm === 'expedition_jungle') {
+    // Lush emerald moss floor & sunken jade temple slabs
+    pRect(ctx, 0, 224, PIXEL_W, 46, '#14532d');
+    pRect(ctx, 0, 224, PIXEL_W, 5, '#22c55e');
+    pRect(ctx, 0, 229, PIXEL_W, 3, '#166534');
+    for (let jx = -((bxOff % 36 + 36) % 36); jx < PIXEL_W; jx += 36) {
+      pRect(ctx, jx, 235, 24, 8, '#3f6212');
+      pRect(ctx, jx + 8, 247, 22, 7, '#1e293b');
+    }
+  } else if (realm === 'expedition_citadel') {
+    // Shattered Eclipse obsidian + astral violet bridgeway
+    pRect(ctx, 0, 224, PIXEL_W, 46, '#1e1b4b');
+    pRect(ctx, 0, 224, PIXEL_W, 4, '#c084fc');
+    pRect(ctx, 0, 228, PIXEL_W, 2, '#38bdf8');
+    for (let ex = -((bxOff % 34 + 34) % 34); ex < PIXEL_W; ex += 34) {
+      pRect(ctx, ex, 234, 24, 8, '#312e81');
+      pRect(ctx, ex + 10, 246, 20, 8, '#0f172a');
+    }
+  } else if (realm === 'enemy_colosseum') {
+    // Hostile Enemy Country Iron Cobbles (x<1140) transitioning to Scarred Colosseum Sand (x>=1140)!
+    pRect(ctx, 0, 224, PIXEL_W, 46, '#292524');
+    pRect(ctx, 0, 224, PIXEL_W, 4, '#ef4444');
+    for (let cx = -((bxOff % 34 + 34) % 34); cx < PIXEL_W; cx += 34) {
+      const wx = cx + bxOff;
+      if (wx >= 1140) {
+        pRect(ctx, cx, 224, 34, 46, '#92400e');
+        pRect(ctx, cx, 224, 34, 4, '#fbbf24');
+        pRect(ctx, cx, 232, 26, 9, '#b45309');
+      } else {
+        pRect(ctx, cx, 232, 28, 9, '#44403c');
+        pRect(ctx, cx + 8, 244, 24, 9, '#1c1917');
+      }
+    }
   }
 }
 
@@ -2388,14 +2449,32 @@ export function drawIsekaiNpcs(
 
     // High-DPI crisp floating NPC name tag (never blurred by 3x pixel upscaling)
     if (labelCtx) {
+      const isHostile = npc.role === 'hostile_citizen';
+      const isRecruiter = npc.role === 'expedition_recruiter';
       drawCrispOverlayLabel(labelCtx, sx + 8, Math.round(npc.y - 12), npc.name, {
-        color: isCelebration ? '#fef08a' : '#f8fafc',
-        bg: 'rgba(10, 7, 14, 0.90)',
-        border: isCelebration ? 'rgba(251, 191, 36, 0.7)' : 'rgba(248, 250, 252, 0.28)',
+        color: isHostile ? '#fca5a5' : isRecruiter ? '#fde047' : isCelebration ? '#fef08a' : '#f8fafc',
+        bg: isHostile ? 'rgba(69, 10, 10, 0.92)' : 'rgba(10, 7, 14, 0.90)',
+        border: isHostile
+          ? '#ef4444'
+          : isRecruiter
+            ? '#fbbf24'
+            : isCelebration
+              ? 'rgba(251, 191, 36, 0.7)'
+              : 'rgba(248, 250, 252, 0.28)',
         fontSize: 22,
         padX: 12,
         padY: 5,
       });
+      if (isHostile && npc.hostileInsult) {
+        drawCrispOverlayLabel(labelCtx, sx + 8, Math.round(npc.y - 30), npc.hostileInsult, {
+          color: '#ffffff',
+          bg: 'rgba(153, 27, 27, 0.94)',
+          border: '#f87171',
+          fontSize: 18,
+          padX: 10,
+          padY: 4,
+        });
+      }
     } else {
       ctx.font = 'bold 7px monospace';
       ctx.textAlign = 'center';
@@ -4170,43 +4249,48 @@ export function drawRaiderGuildInterior(
   ctx: CanvasRenderingContext2D,
   camX: number,
   time: number,
-  raiderRank: RaiderRankId,
+  _raiderRank: RaiderRankId,
   labelCtx?: CanvasRenderingContext2D | null,
 ) {
-  const rankDef = getRaiderRankDef(raiderRank);
-  pRect(ctx, 0, 0, PIXEL_W, PIXEL_H, '#120a18');
+  pRect(ctx, 0, 0, PIXEL_W, PIXEL_H, '#0f0a1a');
   const pxOff = Math.floor(camX * 0.45);
   for (let i = -1; i <= 5; i++) {
     const px = i * 110 - ((pxOff % 110) + 110) % 110;
-    pRect(ctx, px + 18, 22, 22, 202, '#1f162a');
-    pRect(ctx, px + 22, 22, 4, 202, '#3b2d4d');
+    pRect(ctx, px + 18, 22, 22, 202, '#1e1b2e');
+    pRect(ctx, px + 22, 22, 4, 202, '#38bdf8');
     const fl = Math.round(Math.sin(time * 11 + i) * 2);
-    pRect(ctx, px + 54, 118, 12, 14, '#451a03');
-    pRect(ctx, px + 56, 108 + fl, 8, 10, '#ef4444');
+    pRect(ctx, px + 54, 118, 12, 14, '#334155');
+    pRect(ctx, px + 56, 108 + fl, 8, 10, '#22d3ee');
     pRect(ctx, px + 58, 110 + fl, 4, 6, '#fde047');
   }
 
-  // Giant 108-Dungeon Abyssal Registry Board on Back Wall (x=360..660)
-  const bx = Math.round(360 - camX);
-  if (bx > -320 && bx < PIXEL_W + 40) {
-    pRect(ctx, bx, 64, 280, 126, '#09060b');
-    pRect(ctx, bx + 4, 68, 272, 118, '#291522');
-    pRect(ctx, bx + 12, 76, 256, 102, '#18101c');
-    for (let r = 0; r < 6; r++) {
-      for (let c = 0; c < 9; c++) {
-        pRect(ctx, bx + 20 + c * 26, 86 + r * 14, 18, 8, (r + c) % 3 === 0 ? '#ef4444' : '#fbbf24');
-      }
+  // Twin-tier illuminated PG3D Gun Display Wall showing all 10 futuristic pixel guns!
+  const bx = Math.round(255 - camX);
+  if (bx > -420 && bx < PIXEL_W + 40) {
+    pRect(ctx, bx, 58, 410, 124, '#09060b');
+    pRect(ctx, bx + 4, 62, 402, 116, '#13162b');
+    pRect(ctx, bx + 10, 68, 390, 104, '#0a0d1c');
+    for (let i = 0; i < GUN_ORDER.length; i++) {
+      const gunId = GUN_ORDER[i];
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      const gx = bx + 22 + col * 76;
+      const gy = 76 + row * 48;
+      pRect(ctx, gx - 4, gy - 2, 64, 40, '#1e293b');
+      pRect(ctx, gx - 2, gy, 60, 36, '#0f172a');
+      const bob = Math.round(Math.sin(time * 4 + i * 0.7) * 1.5);
+      ctx.drawImage(getBakedGunWorldSprite(gunId), gx + 12, gy + 2 + bob, 32, 34);
     }
     if (labelCtx) {
       drawCrispOverlayLabel(
         labelCtx,
-        bx + 140,
-        52,
-        `DUNGEON RAIDER BASTION · RANK: ${rankDef.id.toUpperCase()}`,
+        bx + 205,
+        46,
+        'PG3D FUTURISTIC GUN ARMORY · MAGIC STONE VAULT',
         {
-          color: rankDef.borderColor,
-          bg: 'rgba(18, 10, 24, 0.94)',
-          border: rankDef.color,
+          color: '#38bdf8',
+          bg: 'rgba(15, 23, 42, 0.94)',
+          border: '#fbbf24',
           fontSize: 20,
           padX: 12,
           padY: 4,
@@ -4435,6 +4519,323 @@ export function drawRaiderDemonicBoss(
     boss.berserk ? '#ef4444' : boss.auraColor,
   );
 }
+
+/**
+ * Expedition 3-Biome Landscapes + Traps + Companion Rendering
+ */
+export function drawExpeditionBackdropAndProps(
+  ctx: CanvasRenderingContext2D,
+  exp: ExpeditionState,
+  camX: number,
+  time: number,
+  isNightTime: boolean,
+  labelCtx?: CanvasRenderingContext2D | null,
+) {
+  const biome = exp.biome;
+  const grad = ctx.createLinearGradient(0, 0, 0, PIXEL_H);
+  if (biome === 'expedition_desert') {
+    grad.addColorStop(0, isNightTime ? '#1e1b4b' : '#b45309');
+    grad.addColorStop(1, isNightTime ? '#451a03' : '#fde68a');
+  } else if (biome === 'expedition_jungle') {
+    grad.addColorStop(0, isNightTime ? '#022c22' : '#065f46');
+    grad.addColorStop(1, isNightTime ? '#064e3b' : '#4ade80');
+  } else {
+    grad.addColorStop(0, '#090617');
+    grad.addColorStop(1, '#3b0764');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, PIXEL_W, PIXEL_H);
+
+  const pxOff = Math.floor(camX * 0.35);
+  if (biome === 'expedition_desert') {
+    // Distant golden pyramids & wind-carved sand ridges
+    for (let i = -1; i <= 4; i++) {
+      const rx = i * 160 - ((pxOff % 160) + 160) % 160;
+      ctx.fillStyle = isNightTime ? '#78350f' : '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(rx, 224);
+      ctx.lineTo(rx + 75, 118);
+      ctx.lineTo(rx + 150, 224);
+      ctx.fill();
+      pRect(ctx, rx + 70, 118, 10, 106, isNightTime ? '#451a03' : '#b45309');
+    }
+  } else if (biome === 'expedition_jungle') {
+    // Lush green jungle temple arches & hanging emerald vines
+    for (let i = -1; i <= 5; i++) {
+      const rx = i * 130 - ((pxOff % 130) + 130) % 130;
+      pRect(ctx, rx + 12, 48, 22, 176, '#14532d');
+      pRect(ctx, rx + 84, 62, 18, 162, '#166534');
+      pRect(ctx, rx, 24, 120, 28, '#15803d');
+      const sway = Math.round(Math.sin(time * 2.5 + i) * 3);
+      pRect(ctx, rx + 44 + sway, 46, 4, 84, '#4ade80');
+      pRect(ctx, rx + 68 - sway, 42, 4, 68, '#22c55e');
+    }
+  } else {
+    // Shattered Eclipse Pillars & Crimson-Violet Astral Moon
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath();
+    ctx.arc(340, 62, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#090617';
+    ctx.beginPath();
+    ctx.arc(348, 58, 20, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = -1; i <= 5; i++) {
+      const rx = i * 140 - ((pxOff % 140) + 140) % 140;
+      pRect(ctx, rx + 26, 44, 20, 180, '#1e1b4b');
+      pRect(ctx, rx + 30, 54, 12, 160, '#4c1d95');
+    }
+  }
+
+  // Render active Biome Traps
+  for (const trap of exp.traps) {
+    const tx = Math.round(trap.x - camX);
+    if (tx < -90 || tx > PIXEL_W + 90) continue;
+    if (trap.kind === 'quicksand') {
+      const wave = Math.round(Math.sin(time * 7 + trap.activePhase) * 2);
+      pRect(ctx, tx, trap.y + 4, trap.w, trap.h, '#78350f');
+      pRect(ctx, tx + 4, trap.y + 5 + wave * 0.4, trap.w - 8, 5, '#d97706');
+    } else if (trap.kind === 'sand_spikes') {
+      const extend = Math.sin(time * 4 + trap.activePhase) > 0 ? 1 : 0.35;
+      const sh = Math.round(trap.h * extend);
+      for (let sp = 4; sp < trap.w - 4; sp += 10) {
+        pRect(ctx, tx + sp, trap.y + trap.h - sh, 6, sh, '#cbd5e1');
+        pRect(ctx, tx + sp + 2, trap.y + trap.h - sh, 2, sh, '#fef08a');
+      }
+    } else if (trap.kind === 'vine_snare') {
+      pRect(ctx, tx, trap.y + 10, trap.w, 8, '#166534');
+      pRect(ctx, tx + 8, trap.y + 6, trap.w - 16, 4, '#a3e635');
+    } else if (trap.kind === 'poison_dart') {
+      pRect(ctx, tx + 10, trap.y, 18, trap.h, '#3f6212');
+      pRect(ctx, tx + 15, trap.y + 8, 8, 6, '#a3e635');
+    } else {
+      const pulse = Math.sin(time * 9 + trap.activePhase) > 0 ? '#f43f5e' : '#a855f7';
+      pRect(ctx, tx + 4, trap.y + 6, trap.w - 8, 10, '#09060b');
+      pRect(ctx, tx + 10, trap.y + 2, trap.w - 20, 6, pulse);
+    }
+  }
+}
+
+export function drawExpeditionCompanion(
+  ctx: CanvasRenderingContext2D,
+  exp: ExpeditionState,
+  camX: number,
+  time: number,
+  labelCtx?: CanvasRenderingContext2D | null,
+) {
+  const c = exp.companion;
+  const sx = Math.round(c.x - camX);
+  if (sx < -60 || sx > PIXEL_W + 60) return;
+
+  if (c.dead) {
+    // Fallen Sanctuary Marker + 3-minute respawn countdown!
+    pRect(ctx, sx - 10, c.y + 6, 22, 24, '#09060b');
+    pRect(ctx, sx - 8, c.y + 8, 18, 20, '#334155');
+    pRect(ctx, sx - 3, c.y + 12, 8, 2, '#38bdf8');
+    pRect(ctx, sx, c.y + 9, 2, 10, '#38bdf8');
+    if (labelCtx) {
+      drawCrispOverlayLabel(
+        labelCtx,
+        sx,
+        c.y - 10,
+        `${c.spec.name} KO · Revives in ${Math.ceil(c.respawnTimer)}s`,
+        { color: '#fca5a5', bg: 'rgba(15, 10, 20, 0.92)', border: '#ef4444', fontSize: 18, padX: 8, padY: 3 },
+      );
+    }
+    return;
+  }
+
+  const bob = Math.sin(time * 5 + c.walkCycle) * 1.2;
+  const stride = Math.abs(c.vx) > 8 ? Math.sin(c.walkCycle) * 3 : 0;
+  ctx.save();
+  ctx.translate(sx + 8, Math.round(c.y + 28));
+  ctx.scale(c.facing, 1);
+
+  sRect(ctx, -5 + stride, -8, 4, 8, '#1e293b');
+  sRect(ctx, 1 - stride, -8, 4, 8, '#334155');
+  sRect(ctx, -6, -21 + bob, 12, 13, '#09060b');
+  sRect(ctx, -5, -20 + bob, 10, 11, c.hitFlash > 0 ? '#ffffff' : c.spec.armorColor);
+  sRect(ctx, -7, -20 + bob, 4, 12, c.spec.cloakColor);
+  sRect(ctx, -4, -29 + bob, 9, 8, '#f3cba5');
+  sRect(ctx, -5, -31 + bob, 11, 5, c.spec.hairColor);
+  if (c.spec.gender === 'female') {
+    // Longer flowing hair tail + ribbon
+    sRect(ctx, -8, -28 + bob, 4, 11, c.spec.hairColor);
+    sRect(ctx, -7, -30 + bob, 3, 2, '#f472b6');
+  }
+  sRect(ctx, 2, -26 + bob, 2, 2, '#09060b');
+  // Companion weapon slash glow
+  const swing = c.slashBurstTimer > 0 ? -7 : 0;
+  sRect(ctx, 5, -24 + bob + swing, 4, 18, c.spec.weaponColor);
+  ctx.restore();
+
+  // Floating heart sparks when female companion romanceStage > 0
+  if (c.spec.gender === 'female' && exp.romanceStage > 0) {
+    const hBob = Math.round(Math.sin(time * 4) * 3);
+    pRect(ctx, sx + 4, c.y - 8 + hBob, 3, 3, '#f43f5e');
+    pRect(ctx, sx + 9, c.y - 8 + hBob, 3, 3, '#f43f5e');
+    pRect(ctx, sx + 5, c.y - 5 + hBob, 6, 3, '#fb7185');
+  }
+
+  // Companion HP bar + name/callout
+  const hpPct = Math.max(0, c.hp / Math.max(1, c.maxHp));
+  pRect(ctx, sx - 10, c.y - 4, 36, 4, '#09060b');
+  pRect(ctx, sx - 9, c.y - 3, Math.round(34 * hpPct), 2, '#34d399');
+
+  if (labelCtx) {
+    drawCrispOverlayLabel(
+      labelCtx,
+      sx + 8,
+      c.y - 14,
+      c.callout && c.calloutTimer > 0 ? `${c.spec.name}: ${c.callout}` : c.spec.name,
+      {
+        color: c.spec.gender === 'female' && exp.romanceStage > 0 ? '#fbcfe8' : '#fef08a',
+        bg: 'rgba(15, 10, 24, 0.90)',
+        border: c.spec.gender === 'female' && exp.romanceStage > 0 ? '#f43f5e' : '#34d399',
+        fontSize: 18,
+        padX: 8,
+        padY: 3,
+      },
+    );
+  }
+}
+
+/**
+ * Hostile Enemy Country Iron Promenade + Valdris Colosseum + 12 PG3D Special Guns Display
+ */
+export function drawEnemyColosseumBackdrop(
+  ctx: CanvasRenderingContext2D,
+  camX: number,
+  time: number,
+  labelCtx?: CanvasRenderingContext2D | null,
+) {
+  const grad = ctx.createLinearGradient(0, 0, 0, PIXEL_H);
+  grad.addColorStop(0, '#2a0808');
+  grad.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, PIXEL_W, PIXEL_H);
+
+  const pxOff = Math.floor(camX * 0.4);
+  for (let i = -1; i <= 6; i++) {
+    const sx = i * 140 - ((pxOff % 140) + 140) % 140;
+    pRect(ctx, sx + 14, 48, 36, 176, '#1c1917');
+    pRect(ctx, sx + 22, 68, 20, 42, '#dc2626');
+    pRect(ctx, sx + 74, 88, 56, 136, '#292524');
+  }
+
+  // Towering Valdris PG3D SPECIAL Showcase Display Rack right behind the Enemy Country Gun Stall (x=420..620)
+  const rx = Math.round(410 - camX);
+  if (rx > -260 && rx < PIXEL_W + 40) {
+    pRect(ctx, rx, 62, 206, 114, '#09060b');
+    pRect(ctx, rx + 4, 66, 198, 106, '#2b0b12');
+    for (let i = 0; i < ENEMY_COUNTRY_GUN_ORDER.length; i++) {
+      const col = i % 6;
+      const row = Math.floor(i / 6);
+      const gx = rx + 10 + col * 32;
+      const gy = 74 + row * 46;
+      pRect(ctx, gx, gy, 28, 36, '#1c1917');
+      const bob = Math.round(Math.sin(time * 4 + i * 0.5) * 1);
+      ctx.drawImage(getBakedGunWorldSprite(ENEMY_COUNTRY_GUN_ORDER[i]), gx + 2, gy + 4 + bob, 24, 26);
+    }
+    if (labelCtx) {
+      drawCrispOverlayLabel(labelCtx, rx + 103, 50, 'VALDRIS SPECIAL PG3D ARMS · ENEMY COUNTRY ONLY', {
+        color: '#fde047',
+        bg: 'rgba(69, 10, 10, 0.94)',
+        border: '#fbbf24',
+        fontSize: 18,
+        padX: 10,
+        padY: 4,
+      });
+    }
+  }
+
+  // Colosseum Stadium Jeering Crowd Tiers in East Arena (x=1220..2150)
+  const arenaStart = Math.round(1220 - camX);
+  if (arenaStart < PIXEL_W + 60) {
+    const startDraw = Math.max(-40, arenaStart);
+    pRect(ctx, startDraw, 92, 920, 132, '#1c1917');
+    pRect(ctx, startDraw, 96, 920, 18, '#7f1d1d');
+    for (let row = 0; row < 3; row++) {
+      for (let seat = 16; seat < 900; seat += 28) {
+        const sx = arenaStart + seat;
+        if (sx < -20 || sx > PIXEL_W + 20) continue;
+        const chant = Math.round(Math.sin(time * 8 + seat + row) * 2);
+        pRect(ctx, sx, 118 + row * 28 + chant, 12, 16, seat % 56 === 0 ? '#991b1b' : '#475569');
+        pRect(ctx, sx + 2, 112 + row * 28 + chant, 8, 7, '#f3cba5');
+      }
+    }
+    if (labelCtx && arenaStart + 440 > 0 && arenaStart + 440 < PIXEL_W) {
+      const jeer = Math.floor(time * 0.5) % 2 === 0 ? '“BOO!! CRUSH THE SOLARIS RAT!”' : '“GO HOME TO AXEL, WEAKLING!”';
+      drawCrispOverlayLabel(labelCtx, arenaStart + 440, 82, jeer, {
+        color: '#fca5a5',
+        bg: 'rgba(69, 10, 10, 0.94)',
+        border: '#ef4444',
+        fontSize: 20,
+        padX: 12,
+        padY: 4,
+      });
+    }
+  }
+}
+
+export function drawEnemyColosseumBoss(
+  ctx: CanvasRenderingContext2D,
+  duel: EnemyColosseumDuelState,
+  camX: number,
+  time: number,
+  labelCtx?: CanvasRenderingContext2D | null,
+) {
+  if (duel.defeated) return;
+  const sx = Math.round(duel.x - camX);
+  if (sx < -80 || sx > PIXEL_W + 80) return;
+  const sy = Math.round(duel.y);
+  const bob = Math.sin(time * 5) * 1.4;
+  const stride = Math.abs(duel.vx) > 8 ? Math.sin(duel.walkCycle) * 4 : 0;
+
+  ctx.save();
+  ctx.translate(sx + duel.w / 2, sy + duel.h);
+  ctx.scale(duel.facing, 1);
+
+  const flash = duel.hitFlash > 0;
+  sRect(ctx, -9 + stride, -12, 6, 12, '#09060b');
+  sRect(ctx, 3 - stride, -12, 6, 12, '#09060b');
+  sRect(ctx, -12, -40 + bob, 24, 28, '#09060b');
+  sRect(ctx, -10, -38 + bob, 20, 24, flash ? '#ffffff' : '#7f1d1d');
+  sRect(ctx, -8, -42 + bob, 16, 10, '#cbd5e1');
+  sRect(ctx, 2, -39 + bob, 5, 3, '#ef4444');
+  // Grand Ironblade Greatsword
+  const slashOff = duel.state === 'attack' ? -12 : duel.state === 'windup' ? 8 : 0;
+  sRect(ctx, 9, -46 + bob + slashOff, 6, 42, '#09060b');
+  sRect(ctx, 10, -44 + bob + slashOff, 4, 38, duel.state === 'attack' ? '#fde047' : '#f8fafc');
+  ctx.restore();
+
+  const barW = 72;
+  const bx = Math.round(sx + duel.w / 2 - barW / 2);
+  pRect(ctx, bx, sy - 10, barW, 5, '#09060b');
+  pRect(ctx, bx + 1, sy - 9, Math.round(((barW - 2) * duel.hp) / Math.max(1, duel.maxHp)), 3, '#ef4444');
+
+  if (labelCtx) {
+    drawCrispOverlayLabel(labelCtx, sx + duel.w / 2, sy - 20, duel.bossName.toUpperCase(), {
+      color: '#fde047',
+      bg: 'rgba(69, 10, 10, 0.94)',
+      border: '#ef4444',
+      fontSize: 20,
+      padX: 10,
+      padY: 4,
+    });
+    if (duel.activeSkillBanner && duel.activeSkillTimer > 0) {
+      drawCrispOverlayLabel(labelCtx, sx + duel.w / 2, sy - 42, `⚔ ${duel.activeSkillBanner}`, {
+        color: '#ffffff',
+        bg: 'rgba(153, 27, 27, 0.95)',
+        border: '#fbbf24',
+        fontSize: 20,
+        padX: 10,
+        padY: 4,
+      });
+    }
+  }
+}
+
 
 
 
