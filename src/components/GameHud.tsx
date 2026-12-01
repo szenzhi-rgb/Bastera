@@ -127,10 +127,10 @@ export const GameHud: React.FC<GameHudProps> = ({
   return (
     <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-1.5 sm:p-3">
       {/* Top Row: Perimeter Clusters + Boss Bar */}
-      <div className="flex items-start justify-between gap-1.5 sm:gap-3">
+      <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-1 sm:gap-3">
         {/* Top-Left: HP, Stamina, Progress + Solo Leveling Status Bar */}
-        <div className="flex flex-col gap-1 min-w-0">
-          <div className="relative bg-[#120b0f]/92 border border-amber-500/45 px-2 py-1 sm:px-3 sm:py-1.5 min-w-[155px] sm:min-w-[225px]">
+        <div className="flex flex-col gap-1 min-w-0 max-w-[54%] sm:max-w-none">
+          <div className="relative bg-[#120b0f]/92 border border-amber-500/45 px-1.5 py-1 sm:px-3 sm:py-1.5 min-w-[140px] sm:min-w-[225px]">
             <span className="absolute top-0 left-0 w-1 h-1 bg-amber-300" />
             <span className="absolute top-0 right-0 w-1 h-1 bg-amber-300" />
             <span className="absolute bottom-0 left-0 w-1 h-1 bg-amber-300" />
@@ -576,7 +576,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
 
         {/* Top-Center: Co-op Guest Lock + Idle Isekai Countdown + Active Isekai Mission + Mega Boss Cutscene + Secret Caption + Boss Bar */}
-        <div className="flex flex-col items-center gap-1.5">
+        <div className="order-last w-full sm:order-none sm:w-auto flex flex-col items-center gap-1">
           {hud.realm === 'citadel' && hud.idleSecondsToIsekai <= 95 && (
             <div
               data-testid="idle-isekai-timer"
@@ -588,228 +588,219 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          {hud.isekaiMission && (
-            <div
-              data-testid="isekai-mission-hud"
-              className="bg-[#1b0e0a]/95 border-2 border-amber-400 px-3.5 py-2 min-w-[260px] max-w-[380px] shadow-[0_4px_16px_rgba(0,0,0,0.85)]"
-            >
-              <div className="flex items-center justify-between gap-2 text-[10px] font-pixel-mono">
-                <span className="text-amber-300 font-bold">
-                  [{hud.isekaiMission.rank}-RANK QUEST] {hud.isekaiMission.title}
-                </span>
-                {(hud.realm === 'goblin_dungeon' || hud.realm === 'demon_realm') && (
-                  <span
-                    data-testid="dungeon-depth-badge"
-                    className="px-1.5 py-0.5 bg-[#090612] border border-amber-400/60 text-amber-200 shrink-0"
-                  >
-                    Depth {hud.dungeonDepth}
-                  </span>
-                )}
-              </div>
-              <div className="font-pixel-mono text-[10px] text-amber-100 mt-0.5">
-                {hud.isekaiMission.objectiveText}
-              </div>
-
-              {hud.endlessContractCleared && (hud.realm === 'goblin_dungeon' || hud.realm === 'demon_realm') && (
-                <div
-                  data-testid="endless-contract-cleared-banner"
-                  className="mt-1 px-2 py-0.5 bg-emerald-950 border border-emerald-400 font-pixel-mono text-[9px] font-bold text-emerald-200"
-                >
-                  ✓ Contract Cleared! Keep delving Deeper OR walk back to West Exit Rope!
-                </div>
-              )}
-
-              {typeof hud.isekaiMission.carriageHp === 'number' && (
-                <div className="mt-1.5">
-                  <div className="flex justify-between text-[9px] font-pixel-mono text-pink-200 mb-0.5">
-                    <span>Princess Carriage HP</span>
-                    <span>
-                      {hud.isekaiMission.carriageHp}/{hud.isekaiMission.carriageMaxHp} ({hud.isekaiMission.carriageProgress ?? 0}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-2 bg-[#2a141b] border border-pink-400/50">
-                    <div
-                      className="h-full bg-emerald-500 transition-[width] duration-150"
-                      style={{
-                        width: `${Math.max(0, ((hud.isekaiMission.carriageHp ?? 0) / Math.max(1, hud.isekaiMission.carriageMaxHp ?? 1)) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {hud.isekaiMission.demonKings && (
-                <div className="mt-1.5 space-y-1">
-                  {hud.isekaiMission.currentDemonKingStage && (
-                    <div className="flex items-center justify-between gap-2 font-pixel-mono text-[9px] text-amber-300 font-bold">
-                      <span>
-                        1-by-1 {hud.isekaiMission.totalDemonKingStages && hud.isekaiMission.totalDemonKingStages > 3 ? 'Manhwa Pantheon' : 'Citadel'} Stage{' '}
-                        {hud.isekaiMission.currentDemonKingStage}/{hud.isekaiMission.totalDemonKingStages ?? hud.isekaiMission.demonKings.length}
+          {hud.isekaiMission && (() => {
+            const dkList = hud.isekaiMission.demonKings;
+            const isPantheon17 = Boolean(dkList && dkList.length > 3);
+            return (
+              <div
+                data-testid="isekai-mission-hud"
+                className={`bg-[#1b0e0a]/92 border border-amber-400/90 shadow-[0_2px_10px_rgba(0,0,0,0.85)] ${
+                  isPantheon17
+                    ? 'w-[205px] sm:w-[245px] px-1.5 py-1'
+                    : 'w-[215px] sm:w-[275px] px-2 py-1'
+                }`}
+              >
+                {!isPantheon17 ? (
+                  <>
+                    <div className="flex items-center justify-between gap-1.5 text-[9px] font-pixel-mono">
+                      <span className="text-amber-300 font-bold truncate">
+                        [{hud.isekaiMission.rank}] {hud.isekaiMission.title}
                       </span>
-                      {hud.isekaiMission.activeKingMeta?.manhwaSource && (
-                        <span className="text-fuchsia-300 truncate max-w-[180px]">
-                          {hud.isekaiMission.activeKingMeta.manhwaSource}
+                      {(hud.realm === 'goblin_dungeon' || hud.realm === 'demon_realm') && (
+                        <span
+                          data-testid="dungeon-depth-badge"
+                          className="px-1 py-0.5 bg-[#090612] border border-amber-400/60 text-amber-200 shrink-0 text-[8px]"
+                        >
+                          D{hud.dungeonDepth}
                         </span>
                       )}
                     </div>
-                  )}
+                    <div className="font-pixel-mono text-[8.5px] text-amber-100 mt-0.5 truncate">
+                      {hud.isekaiMission.objectiveText}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-between gap-1 text-[8.5px] font-pixel-mono tabular-nums">
+                    <span className="text-amber-300 font-bold truncate">
+                      17 KINGS · {hud.isekaiMission.currentDemonKingStage ?? 1}/{hud.isekaiMission.totalDemonKingStages ?? dkList!.length}
+                    </span>
+                    {hud.isekaiMission.activeKingMeta && (hud.isekaiMission.activeKingMeta.shieldHp ?? 0) > 0 && (
+                      <span className="text-cyan-300 font-bold shrink-0">
+                        🛡{hud.isekaiMission.activeKingMeta.shieldHp}
+                      </span>
+                    )}
+                  </div>
+                )}
 
-                  {hud.isekaiMission.demonKings.length > 3 ? (
-                    <>
-                      {/* Compact 17-Stage Pip Bar */}
+                {hud.endlessContractCleared && (hud.realm === 'goblin_dungeon' || hud.realm === 'demon_realm') && (
+                  <div
+                    data-testid="endless-contract-cleared-banner"
+                    className="mt-1 px-1.5 py-0.5 bg-emerald-950 border border-emerald-400 font-pixel-mono text-[8px] font-bold text-emerald-200 truncate"
+                  >
+                    ✓ Cleared! Delve Deeper or West Exit Rope
+                  </div>
+                )}
+
+                {typeof hud.isekaiMission.carriageHp === 'number' && (
+                  <div className="mt-1">
+                    <div className="flex justify-between text-[8px] font-pixel-mono text-pink-200 mb-0.5">
+                      <span>Carriage</span>
+                      <span>
+                        {hud.isekaiMission.carriageHp}/{hud.isekaiMission.carriageMaxHp} ({hud.isekaiMission.carriageProgress ?? 0}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-[#2a141b] border border-pink-400/50">
                       <div
-                        data-testid="seventeen-kings-pip-bar"
-                        className="grid gap-0.5"
-                        style={{ gridTemplateColumns: `repeat(${hud.isekaiMission.demonKings.length}, minmax(0, 1fr))` }}
-                      >
-                        {hud.isekaiMission.demonKings.map((dk, idx) => (
-                          <div
-                            key={dk.id}
-                            title={`Stage ${idx + 1}: ${dk.name}`}
-                            className={`h-2 border ${
-                              dk.defeated
-                                ? 'bg-emerald-500 border-emerald-300'
-                                : dk.active
-                                  ? 'bg-amber-400 border-yellow-200 animate-pulse'
-                                  : 'bg-[#1a0d26] border-purple-700/50'
-                            }`}
-                          />
-                        ))}
-                      </div>
+                        className="h-full bg-emerald-500 transition-[width] duration-150"
+                        style={{
+                          width: `${Math.max(0, ((hud.isekaiMission.carriageHp ?? 0) / Math.max(1, hud.isekaiMission.carriageMaxHp ?? 1)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
 
-                      {/* Active Sovereign Showcase Card */}
-                      {(() => {
-                        const activeDk =
-                          hud.isekaiMission.demonKings.find((d) => d.active && !d.defeated) ??
-                          hud.isekaiMission.demonKings.find((d) => !d.defeated) ??
-                          hud.isekaiMission.demonKings[0];
-                        const meta = hud.isekaiMission.activeKingMeta;
-                        return activeDk ? (
-                          <div
-                            data-testid="active-manhwa-king-card"
-                            className="p-1.5 bg-[#12071d] border border-purple-400/65 space-y-1 text-[9px] font-pixel-mono"
-                          >
-                            <div className="flex justify-between gap-1 text-yellow-200 font-bold">
-                              <span className="truncate">
-                                ▶ {activeDk.name}
-                                {activeDk.windVulnerable ? ' [+30%]' : ''}
-                                {activeDk.stunned ? ' [STUN]' : ''}
-                              </span>
-                              <span className="shrink-0">
-                                {activeDk.defeated ? 'SLAIN' : `${activeDk.hp}/${activeDk.maxHp}`}
-                              </span>
-                            </div>
-                            <div className="w-full h-2 bg-[#1e0b2e] border border-purple-500/50">
-                              <div
-                                className="h-full bg-rose-500 transition-[width] duration-150"
-                                style={{ width: `${Math.max(0, (activeDk.hp / Math.max(1, activeDk.maxHp)) * 100)}%` }}
-                              />
-                            </div>
-                            {meta && (meta.shieldHp ?? 0) > 0 && (
-                              <div className="flex items-center justify-between text-[8px] text-cyan-300 font-bold">
-                                <span>🛡 Barrier Shield Active</span>
-                                <span>{meta.shieldHp}</span>
-                              </div>
-                            )}
-                            {meta && (
-                              <div className="text-[8px] text-amber-100/85 space-y-0.5 leading-tight">
-                                {meta.weaponName && (
-                                  <div className="truncate">
-                                    ⚔ <span className="text-amber-300">{meta.weaponName}</span>
-                                    {meta.companionName ? ` · Companion: ${meta.companionName}` : ''}
-                                  </div>
-                                )}
-                                {meta.specialDesc && (
-                                  <div className="text-cyan-200 truncate">✦ {meta.specialDesc}</div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        ) : null;
-                      })()}
-                    </>
-                  ) : (
-                    hud.isekaiMission.demonKings.map((dk) => (
-                      <div key={dk.id} className="text-[9px] font-pixel-mono">
-                        <div className="flex justify-between text-purple-200 gap-1">
-                          <span className={dk.defeated ? 'line-through opacity-55' : dk.active ? 'font-bold text-yellow-200 truncate' : 'opacity-65 truncate'}>
-                            {dk.active && !dk.defeated ? '▶ ' : ''}
-                            {dk.name}
-                            {dk.windVulnerable ? ' [+30%]' : ''}
-                            {dk.stunned ? ' [STUN]' : ''}
-                          </span>
-                          <span className="shrink-0">{dk.defeated ? 'SLAIN' : `${dk.hp}/${dk.maxHp}`}</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-[#1e0b2e] border border-purple-500/40">
-                          <div
-                            className="h-full bg-purple-400 transition-[width] duration-150"
-                            style={{ width: `${Math.max(0, (dk.hp / Math.max(1, dk.maxHp)) * 100)}%` }}
-                          />
-                        </div>
+                {dkList && (
+                  <div className="mt-1 space-y-1">
+                    {!isPantheon17 && hud.isekaiMission.currentDemonKingStage && (
+                      <div className="flex items-center justify-between gap-1 font-pixel-mono text-[8px] text-amber-300 font-bold">
+                        <span>
+                          Stage {hud.isekaiMission.currentDemonKingStage}/{hud.isekaiMission.totalDemonKingStages ?? dkList.length}
+                        </span>
                       </div>
-                    ))
-                  )}
+                    )}
 
-                  {hud.isekaiMission.alliedNpcs && hud.isekaiMission.alliedNpcs.length > 0 && (
-                    <div className="pt-1 border-t border-purple-500/30 grid grid-cols-3 gap-1">
-                      {hud.isekaiMission.alliedNpcs.map((ally) => (
-                        <div key={ally.id} className="text-[8px] font-pixel-mono text-sky-200">
-                          <div className="truncate">{ally.name.split(' ')[0]} {ally.hp > 0 ? `${ally.hp}` : 'KO'}</div>
-                          <div className="w-full h-1 bg-[#0b192e]">
+                    {isPantheon17 ? (
+                      <>
+                        {/* Ultra-Compact 17-Stage Pip Strip */}
+                        <div
+                          data-testid="seventeen-kings-pip-bar"
+                          className="grid gap-px"
+                          style={{ gridTemplateColumns: `repeat(${dkList.length}, minmax(0, 1fr))` }}
+                        >
+                          {dkList.map((dk, idx) => (
                             <div
-                              className="h-full bg-sky-400"
-                              style={{ width: `${Math.max(0, (ally.hp / Math.max(1, ally.maxHp)) * 100)}%` }}
+                              key={dk.id}
+                              title={`Stage ${idx + 1}: ${dk.name}`}
+                              className={`h-1 ${
+                                dk.defeated
+                                  ? 'bg-emerald-400'
+                                  : dk.active
+                                    ? 'bg-amber-300 animate-pulse'
+                                    : 'bg-purple-950/90 border border-purple-700/40'
+                              }`}
+                            />
+                          ))}
+                        </div>
+
+                        {/* Ultra-Compact Active Sovereign Bar */}
+                        {(() => {
+                          const activeDk =
+                            dkList.find((d) => d.active && !d.defeated) ??
+                            dkList.find((d) => !d.defeated) ??
+                            dkList[0];
+                          return activeDk ? (
+                            <div
+                              data-testid="active-manhwa-king-card"
+                              className="px-1 py-0.5 bg-[#12071d] border border-purple-400/65 text-[8px] font-pixel-mono"
+                            >
+                              <div className="flex justify-between gap-1 text-yellow-200 font-bold tabular-nums leading-tight">
+                                <span className="truncate">
+                                  ▶ {activeDk.name}
+                                  {activeDk.windVulnerable ? ' +30%' : ''}
+                                  {activeDk.stunned ? ' STN' : ''}
+                                </span>
+                                <span className="shrink-0">
+                                  {activeDk.defeated ? 'SLAIN' : `${activeDk.hp}/${activeDk.maxHp}`}
+                                </span>
+                              </div>
+                              <div className="w-full h-1 bg-[#1e0b2e] mt-0.5">
+                                <div
+                                  className="h-full bg-rose-500 transition-[width] duration-150"
+                                  style={{ width: `${Math.max(0, (activeDk.hp / Math.max(1, activeDk.maxHp)) * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ) : null;
+                        })()}
+                      </>
+                    ) : (
+                      dkList.map((dk) => (
+                        <div key={dk.id} className="text-[8px] font-pixel-mono">
+                          <div className="flex justify-between text-purple-200 gap-1">
+                            <span className={dk.defeated ? 'line-through opacity-55' : dk.active ? 'font-bold text-yellow-200 truncate' : 'opacity-65 truncate'}>
+                              {dk.active && !dk.defeated ? '▶ ' : ''}
+                              {dk.name}
+                              {dk.windVulnerable ? ' [+30%]' : ''}
+                              {dk.stunned ? ' [STUN]' : ''}
+                            </span>
+                            <span className="shrink-0">{dk.defeated ? 'SLAIN' : `${dk.hp}/${dk.maxHp}`}</span>
+                          </div>
+                          <div className="w-full h-1 bg-[#1e0b2e] border border-purple-500/40">
+                            <div
+                              className="h-full bg-purple-400 transition-[width] duration-150"
+                              style={{ width: `${Math.max(0, (dk.hp / Math.max(1, dk.maxHp)) * 100)}%` }}
                             />
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                  {/* Orb Bar for A-Rank & S-Rank Demon Kings Bossfights */}
-                  <div
-                    data-testid="boss-orb-bar"
-                    className="pointer-events-auto mt-1.5 pt-1.5 border-t border-amber-500/35 grid grid-cols-3 gap-1"
-                  >
-                    {(
-                      [
-                        { id: 'orb_flame', label: 'Flame', tag: '25%HP' },
-                        { id: 'orb_wind', label: 'Wind', tag: '+30%' },
-                        { id: 'orb_electric', label: 'Elec', tag: 'STUN' },
-                      ] as const
-                    ).map((o) => {
-                      const count = hud.inventory.find((it) => it.id === o.id)?.count ?? 0;
-                      return (
-                        <button
-                          key={o.id}
-                          type="button"
-                          tabIndex={-1}
-                          disabled={count <= 0}
-                          data-testid={`boss-orb-${o.id}`}
-                          onClick={(e) => {
-                            e.currentTarget.blur();
-                            onUseOrb(o.id);
-                          }}
-                          className="flex items-center justify-between gap-1 px-1.5 py-1 bg-[#140a16] border border-amber-400/60 disabled:opacity-45 hover:border-amber-200 cursor-pointer"
-                        >
-                          <PixelItemIcon itemId={o.id} size={16} />
-                          <div className="text-left leading-none">
-                            <div className="font-pixel-mono text-[8px] font-bold text-amber-100">{o.label}</div>
-                            <div className="font-pixel-mono text-[8px] text-amber-300">{o.tag} x{count}</div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                      ))
+                    )}
 
-              {hud.isekaiMission.activeCastBanner && (
-                <div className="mt-1.5 px-2 py-0.5 bg-purple-950 border border-fuchsia-400 text-center font-pixel-mono text-[10px] font-bold text-fuchsia-200">
-                  🔥 {hud.isekaiMission.activeCastBanner}
-                </div>
-              )}
-            </div>
-          )}
+                    {hud.isekaiMission.alliedNpcs && hud.isekaiMission.alliedNpcs.length > 0 && (
+                      <div className="flex items-center justify-between gap-1 text-[7.5px] font-pixel-mono text-sky-200 tabular-nums leading-none">
+                        {hud.isekaiMission.alliedNpcs.map((ally) => (
+                          <span key={ally.id} className="truncate">
+                            {ally.name.split(' ')[0].slice(0, 5)}:{ally.hp > 0 ? ally.hp : 'KO'}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Compact Single-Line Orb Strip */}
+                    <div
+                      data-testid="boss-orb-bar"
+                      className="pointer-events-auto grid grid-cols-3 gap-0.5"
+                    >
+                      {(
+                        [
+                          { id: 'orb_flame', short: 'Flm', label: 'Flame' },
+                          { id: 'orb_wind', short: 'Wnd', label: 'Wind' },
+                          { id: 'orb_electric', short: 'Elc', label: 'Elec' },
+                        ] as const
+                      ).map((o) => {
+                        const count = hud.inventory.find((it) => it.id === o.id)?.count ?? 0;
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            tabIndex={-1}
+                            disabled={count <= 0}
+                            data-testid={`boss-orb-${o.id}`}
+                            onClick={(e) => {
+                              e.currentTarget.blur();
+                              onUseOrb(o.id);
+                            }}
+                            className="flex items-center justify-center gap-0.5 px-1 py-0.5 bg-[#140a16] border border-amber-400/60 disabled:opacity-45 hover:border-amber-200 cursor-pointer text-[7.5px] font-pixel-mono leading-none tabular-nums"
+                          >
+                            <PixelItemIcon itemId={o.id} size={10} />
+                            <span className="sm:hidden font-bold text-amber-100">{o.short}</span>
+                            <span className="hidden sm:inline font-bold text-amber-100">{o.label}</span>
+                            <span className="text-amber-300">x{count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {hud.isekaiMission.activeCastBanner && (
+                  <div className="mt-0.5 px-1 py-0.5 bg-purple-950 border border-fuchsia-400 text-center font-pixel-mono text-[8px] font-bold text-fuchsia-200 truncate">
+                    🔥 {hud.isekaiMission.activeCastBanner}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Solaris Town Raid Boss HUD Card (Rimuru Tempest / Goblin Slayer) */}
           {hud.realm === 'isekai_town' && hud.townRaid && (

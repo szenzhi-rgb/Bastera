@@ -3,7 +3,7 @@
     "version": 1,
     "saveId": "autosave",
     "playerName": "BasteraKnight",
-    "savedAt": "2026-12-01T11:21:36.280Z",
+    "savedAt": "2026-12-01T14:55:48.542Z",
     "biome": "castle",
     "player": {
       "x": 310,
@@ -51,10 +51,10 @@
       "parryTimer": 0,
       "chronoFreezeTimer": 0,
       "hitFlash": 0,
-      "squashX": 1.0000000134734883,
-      "squashY": 0.9999999865265117,
+      "squashX": 1.0000000007581429,
+      "squashY": 0.999999999241857,
       "walkCycle": 0,
-      "idleTimer": 0.9664999999999986,
+      "idleTimer": 1.1165000000000014,
       "bossesDefeated": 0,
       "monstersSlain": 0,
       "secretsFound": 0,
@@ -241,7 +241,7 @@
     "rankMissionsCompleted": 0,
     "bRankEscortsCompleted": 0,
     "acceptedMissionId": null,
-    "isekaiClockSeconds": 0,
+    "isekaiClockSeconds": 1,
     "arenaWins": 0,
     "unlockedWardrobe": [
       "outfit_knight_plate",
@@ -257,7 +257,7 @@
     "clearedRaiderDungeons": [],
     "gyroDefeated": false,
     "isekaiCompleted": false,
-    "townRaidTimer": 300,
+    "townRaidTimer": 299,
     "sideQuestProgress": {
       "sq_01_crimson_tithe": {
         "stage": 0,
